@@ -4,7 +4,7 @@
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @namespace local.crack.scene
-// @version 0.7.8
+// @version 0.7.9
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -56,12 +56,39 @@ function clean(){
  }
 }
 function sendButton(c){const scope=c.closest('form')||c.parentElement?.parentElement;if(!scope)return null;const bs=[...scope.querySelectorAll('button')].filter(b=>!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length);return bs.find(b=>/보내기|전송/.test((b.getAttribute('aria-label')||'')+' '+b.title)||b.classList.contains('bg-primary')&&(b.querySelector('svg path')?.getAttribute('d')||'').startsWith('M18.77'))||null;}
-function intercept(e){if(!state.enabled||!room()||!state.on.some(Boolean))return;const c=composer();if(!c)return;const b=sendButton(c);if(e.type==='click'&&(!b||!b.contains(e.target)))return;if(e.type==='keydown'&&(e.target!==c||e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.keyCode===229||!b))return;const n=locate();if(!n||n.status.status!=='IDLE'||busy){e.preventDefault();e.stopImmediatePropagation();say('전송 중단 · 상태 확인 실패');return;}const original=(c.matches('textarea')?c.value:c.innerText).trim();if(!original)return;const suffix=prefix[state.strength]+' '+rules.filter((_,i)=>state.on[i]).map(r=>r[1]).join(' ');const full=original+'\n\n*'+suffix+'*';e.preventDefault();e.stopImmediatePropagation();try{remember({original,suffix,full});}catch{say('저장 실패 · 전송하지 않음');return;}busy=true;try{Promise.resolve(n.actions.sendMessage(full,{actionType:'click',onFail:()=>say('전송 실패 · 자동 재시도 없음')})).catch(()=>say('전송 오류 · 자동 재시도 없음'));say('전송 호출 1회 · 결과 확인 필요');}catch{say('전송 오류 · 자동 재시도 없음');}finally{setTimeout(()=>busy=false,5000);}}
+// Clear only an unchanged draft after a newly rendered matching user message.
+function watchSentDraft(c,original,suffix){
+ const pathname=location.pathname, read=()=>c.matches('textarea')?c.value:c.innerText;
+ const draft=read(), existing=new Set([...document.querySelectorAll('[data-message-group-id]')].map(g=>g.getAttribute('data-message-group-id')));
+ let stopped=false,timer,deadline;
+ const stop=()=>{if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);c.removeEventListener('input',stop,true);c.removeEventListener('beforeinput',stop,true);};
+ c.addEventListener('input',stop,true);c.addEventListener('beforeinput',stop,true);
+ function check(){
+  if(location.pathname!==pathname||!c.isConnected||composer()!==c||read()!==draft){stop();return;}
+  const tail=sceneNorm(suffix), expected=sceneNorm(original).replace(/[*_`]/g,'');
+  const confirmed=[...document.querySelectorAll('[data-message-group-id]')].some(g=>{
+   if(existing.has(g.getAttribute('data-message-group-id'))||!g.querySelector(':scope > .items-end'))return false;
+   return [...g.querySelectorAll('.wrtn-markdown')].some(el=>{const raw=sceneNorm(el.textContent);return raw.endsWith(tail)&&raw.slice(0,-tail.length).trim().replace(/[*_`]/g,'')===expected;});
+  });
+  if(!confirmed)return;
+  stop();
+  try{
+   if(c.matches('textarea')){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(c,'');c.dispatchEvent(new Event('input',{bubbles:true}));return;}
+   const view=c.pmViewDesc?.view;
+   if(view?.dom===c&&view.state?.tr&&typeof view.dispatch==='function'){view.dispatch(view.state.tr.delete(0,view.state.doc.content.size));return;}
+   // Use the editor's native editing event, never raw innerHTML replacement.
+   if(document.activeElement!==c&&!c.contains(document.activeElement))return;
+   const sel=window.getSelection();if(!sel)return;const range=document.createRange();range.selectNodeContents(c);sel.removeAllRanges();sel.addRange(range);document.execCommand('delete',false,null);
+  }catch{say('입력창 초기화 실패 · 직접 지워주세요');}
+ }
+ timer=setInterval(check,150);deadline=setTimeout(stop,30000);return stop;
+}
+function intercept(e){if(!state.enabled||!room()||!state.on.some(Boolean))return;const c=composer();if(!c)return;const b=sendButton(c);if(e.type==='click'&&(!b||!b.contains(e.target)))return;if(e.type==='keydown'&&(e.target!==c||e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.keyCode===229||!b))return;const n=locate();if(!n||n.status.status!=='IDLE'||busy){e.preventDefault();e.stopImmediatePropagation();say('전송 중단 · 상태 확인 실패');return;}const original=(c.matches('textarea')?c.value:c.innerText).trim();if(!original)return;const suffix=prefix[state.strength]+' '+rules.filter((_,i)=>state.on[i]).map(r=>r[1]).join(' ');const full=original+'\n\n*'+suffix+'*';e.preventDefault();e.stopImmediatePropagation();try{remember({original,suffix,full});}catch{say('저장 실패 · 전송하지 않음');return;}busy=true;const cancelClear=watchSentDraft(c,original,suffix);try{Promise.resolve(n.actions.sendMessage(full,{actionType:'click',onFail:()=>{cancelClear();say('전송 실패 · 자동 재시도 없음');}})).catch(()=>{cancelClear();say('전송 오류 · 자동 재시도 없음');});say('전송 호출 1회 · 결과 확인 필요');}catch{cancelClear();say('전송 오류 · 자동 재시도 없음');}finally{setTimeout(()=>busy=false,5000);}}
 window.addEventListener('click',intercept,true);
 window.addEventListener('copy',e=>{const sel=window.getSelection();if(!sel||!e.clipboardData)return;const text=sel.toString();let out=text;for(const r of records()){out=out.split(r.full).join(r.original);if(out.includes(r.original+'\n\n'+r.suffix))out=out.split(r.original+'\n\n'+r.suffix).join(r.original);}if(out!==text){e.clipboardData.setData('text/plain',out);e.preventDefault();}},true);
 try{const cb=navigator.clipboard,write=cb.writeText.bind(cb);cb.writeText=text=>write(strip(String(text)));}catch{}
 let scheduled=false;const observer=new MutationObserver(()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;clean();});}});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-const VERSION='0.7.8', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js'; // Set to the published HTTPS .user.js URL before distribution.
+const VERSION='0.7.9', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js'; // Set to the published HTTPS .user.js URL before distribution.
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
