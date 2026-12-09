@@ -4,7 +4,7 @@
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @namespace local.crack.scene
-// @version 0.7.7
+// @version 0.7.8
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -30,14 +30,38 @@ const registryKey=()=>key()+':sent061';
 function records(){try{return JSON.parse(localStorage.getItem(registryKey())||'[]');}catch{return [];}}
 function strip(text){for(const r of records()){if(text===r.full)return r.original;}return text;}
 function remember(r){const list=records();list.push(r);localStorage.setItem(registryKey(),JSON.stringify(list));if(!records().some(x=>x.full===r.full))throw Error('저장 확인 실패');}
-function clean(){const list=records();if(!list.length)return;for(const g of document.querySelectorAll('[data-message-group-id]')){if(!g.querySelector(':scope > .items-end'))continue;for(const el of g.querySelectorAll('.wrtn-markdown')){const raw=el.innerText.trim();for(const r of list){const tail=r.suffix; if(!raw.endsWith(tail)||raw.slice(0,-tail.length).trim()!==r.original.trim())continue;const last=Array.from(el.querySelectorAll('p,em,i')).reverse().find(x=>x.textContent.trim()===tail);if(last){const target=last.parentElement?.tagName==='P'&&last.parentElement.textContent.trim()===tail?last.parentElement:last;target.style.setProperty('display','none','important');target.dataset.sceneHidden='1';}else{continue;}g.dataset.sceneOriginalLength=String(Array.from(r.original).length);}}const info=g.querySelector('.cpb-info');if(info&&g.dataset.sceneOriginalLength){const next=info.textContent.replace(/^\s*[\d,]+자/,Number(g.dataset.sceneOriginalLength).toLocaleString('ko-KR')+'자');if(next!==info.textContent)info.textContent=next;}}}
+// Match the stored instruction itself, not the Markdown-rendered original message.
+const sceneNorm=s=>String(s??'').replace(/[\s\u200b\uFEFF]+/g,' ').trim();
+function clean(){
+ const list=records().filter(r=>r&&typeof r.suffix==='string'&&r.suffix.length&&typeof r.original==='string');if(!list.length)return;
+ const tails=new Map(list.map(r=>[sceneNorm(r.suffix),r]));
+ for(const g of document.querySelectorAll('[data-message-group-id]')){
+  const user=!!g.querySelector(':scope > .items-end');
+  for(const el of g.querySelectorAll('.wrtn-markdown')){
+   if(el.closest('[data-message-group-id]')!==g)continue;
+   const raw=sceneNorm(el.textContent);
+   for(const node of el.querySelectorAll('p,em,i,div,span')){
+    const r=tails.get(sceneNorm(node.textContent));if(!r)continue;
+    const tail=sceneNorm(r.suffix);
+    if(!raw.endsWith(tail))continue;
+    // If the user-message layout changed, require the original as additional evidence.
+    if(!user){const original=sceneNorm(r.original).replace(/[*_`]/g,'');const before=raw.slice(0,-tail.length).trim().replace(/[*_`]/g,'');if(!original||before!==original)continue;}
+    let target=node;
+    while(target.parentElement!==el&&target.parentElement&&sceneNorm(target.parentElement.textContent)===tail)target=target.parentElement;
+    if(target.dataset.sceneHidden!=='1'){target.style.setProperty('display','none','important');target.dataset.sceneHidden='1';}
+    g.dataset.sceneOriginalLength=String(Array.from(r.original).length);break;
+   }
+  }
+  const info=g.querySelector('.cpb-info');if(info&&g.dataset.sceneOriginalLength){const next=info.textContent.replace(/^\s*[\d,]+자/,Number(g.dataset.sceneOriginalLength).toLocaleString('ko-KR')+'자');if(next!==info.textContent)info.textContent=next;}
+ }
+}
 function sendButton(c){const scope=c.closest('form')||c.parentElement?.parentElement;if(!scope)return null;const bs=[...scope.querySelectorAll('button')].filter(b=>!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length);return bs.find(b=>/보내기|전송/.test((b.getAttribute('aria-label')||'')+' '+b.title)||b.classList.contains('bg-primary')&&(b.querySelector('svg path')?.getAttribute('d')||'').startsWith('M18.77'))||null;}
 function intercept(e){if(!state.enabled||!room()||!state.on.some(Boolean))return;const c=composer();if(!c)return;const b=sendButton(c);if(e.type==='click'&&(!b||!b.contains(e.target)))return;if(e.type==='keydown'&&(e.target!==c||e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.keyCode===229||!b))return;const n=locate();if(!n||n.status.status!=='IDLE'||busy){e.preventDefault();e.stopImmediatePropagation();say('전송 중단 · 상태 확인 실패');return;}const original=(c.matches('textarea')?c.value:c.innerText).trim();if(!original)return;const suffix=prefix[state.strength]+' '+rules.filter((_,i)=>state.on[i]).map(r=>r[1]).join(' ');const full=original+'\n\n*'+suffix+'*';e.preventDefault();e.stopImmediatePropagation();try{remember({original,suffix,full});}catch{say('저장 실패 · 전송하지 않음');return;}busy=true;try{Promise.resolve(n.actions.sendMessage(full,{actionType:'click',onFail:()=>say('전송 실패 · 자동 재시도 없음')})).catch(()=>say('전송 오류 · 자동 재시도 없음'));say('전송 호출 1회 · 결과 확인 필요');}catch{say('전송 오류 · 자동 재시도 없음');}finally{setTimeout(()=>busy=false,5000);}}
 window.addEventListener('click',intercept,true);
 window.addEventListener('copy',e=>{const sel=window.getSelection();if(!sel||!e.clipboardData)return;const text=sel.toString();let out=text;for(const r of records()){out=out.split(r.full).join(r.original);if(out.includes(r.original+'\n\n'+r.suffix))out=out.split(r.original+'\n\n'+r.suffix).join(r.original);}if(out!==text){e.clipboardData.setData('text/plain',out);e.preventDefault();}},true);
 try{const cb=navigator.clipboard,write=cb.writeText.bind(cb);cb.writeText=text=>write(strip(String(text)));}catch{}
 let scheduled=false;const observer=new MutationObserver(()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;clean();});}});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-const VERSION='0.7.7', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js'; // Set to the published HTTPS .user.js URL before distribution.
+const VERSION='0.7.8', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js'; // Set to the published HTTPS .user.js URL before distribution.
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
