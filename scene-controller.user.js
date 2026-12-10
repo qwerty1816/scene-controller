@@ -4,7 +4,7 @@
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @namespace local.crack.scene
-// @version 0.7.16
+// @version 0.7.17
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -17,7 +17,7 @@ const rules=[['신규 사건 억제','사용자 유도 없는 신규 사건·갈
 
 const room=()=>location.pathname.match(/\/(?:episodes|chats|c)\/([a-f0-9]{24})(?:\/|$)/i)?.[1];
 const key=()=> 'crack.scene.v1:'+location.pathname;
-function load(){try{const s=JSON.parse(localStorage.getItem(key())||'{}');return {on:rules.map((_,i)=>s.on?.[i]!==false),strength:['약함','보통','강력'].includes(s.strength)?s.strength:'강력',enabled:s.enabled===true};}catch{return {on:rules.map(()=>true),strength:'강력',enabled:false};}}
+function load(){try{const s=JSON.parse(localStorage.getItem(key())||'{}');return {on:rules.map((_,i)=>s.on?.[i]!==false),strength:['약함','보통','강력'].includes(s.strength)?s.strength:'강력',enabled:s.enabled!==false};}catch{return {on:rules.map(()=>true),strength:'강력',enabled:true};}}
 let state=load(),path=location.pathname,host,root,busy=false;
 function save(){try{localStorage.setItem(key(),JSON.stringify(state));}catch{say('설정 저장 실패');}}
 const composer=()=>Array.from(document.querySelectorAll('.__chat_input_textarea[contenteditable=true],.tiptap.ProseMirror[contenteditable=true],[contenteditable=true][data-placeholder*=메시지],textarea[placeholder*=메시지]')).find(e=>e.getClientRects().length&&!e.closest('[role=dialog]'));
@@ -219,7 +219,7 @@ window.addEventListener('click',intercept,true);
 window.addEventListener('copy',e=>{const sel=window.getSelection();if(!sel||!e.clipboardData)return;const text=sel.toString();let out=text;for(const r of records()){out=out.split(r.full).join(r.original);if(out.includes(r.original+'\n\n'+r.suffix))out=out.split(r.original+'\n\n'+r.suffix).join(r.original);}if(out!==text){e.clipboardData.setData('text/plain',out);e.preventDefault();}},true);
 try{const cb=navigator.clipboard,write=cb.writeText.bind(cb);cb.writeText=text=>write(strip(String(text)));}catch{}
 let scheduled=false;const observer=new MutationObserver(()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;clean();});}});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-const VERSION='0.7.16', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.7.17', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
