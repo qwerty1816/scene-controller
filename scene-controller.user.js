@@ -4,7 +4,7 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.8.8
+// @version 0.8.9
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -42,7 +42,7 @@ function findNote(){for(const el of document.querySelectorAll('textarea')){if(el
 let noteFailed=false,noteTimer=0,lastNote=null,lastNotePath='';
 function queueNote(){if(noteTimer||document.hidden||!room())return;noteTimer=setTimeout(()=>{noteTimer=0;const el=findNote();if(!el){lastNote=null;return;}if(lastNote===el.value&&lastNotePath===location.pathname)return;lastNote=el.value;lastNotePath=location.pathname;try{localStorage.setItem(noteKey(),JSON.stringify({ids:detectNote(el.value),policyMention:hasPolicyMention(el.value),at:Date.now()}));noteFailed=false;}catch{noteFailed=true;lastNote=null;}if(root)render();},650);}
 document.addEventListener('input',e=>{if(e.target instanceof HTMLTextAreaElement&&!e.target.closest('#cuns-overlay'))queueNote();},true);
-function render(){const n=noteMatches(); $('rules').replaceChildren();rules.forEach((r,i)=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=state.on[i];c.onchange=()=>{state.on[i]=c.checked;save();};l.append(c,document.createTextNode(r[0]));if(i===8)l.title='성인 로맨스 연출 속도 조절 · 검열 해제 기능 아님';$('rules').append(l);if(i===8&&n?.policyMention){const info=document.createElement('small');info.textContent='관련 정책 문구 감지';info.style.cssText='display:block;color:#9373B0;padding:0 0 5px';$('rules').append(info);}if(n?.ids.includes(i)){const hint=document.createElement('small');hint.textContent='유사 지침 감지 · OFF 권장';hint.style.cssText='display:block;color:#9373B0;padding:0 0 5px';$('rules').append(hint);}});$('strength').value=state.strength;$('enabled').checked=state.enabled;$('noteStatus').textContent=noteFailed?'유저노트 · 검사 실패':n?(n.ids.length?'유저노트 · 유사 지침 '+n.ids.length+'개 감지':'유저노트 · 유사 지침 없음'):'유저노트 · 검사 대기';$('noteInfo').textContent=noteFailed?'유저노트 창을 다시 열어 주세요.':n?'최근 검사: '+new Date(n.at).toLocaleString('ko-KR')+'\n미저장 편집 내용 포함\n자동 OFF 하지 않음':'유저노트 창을 열면 자동 검사합니다.';}
+function render(){const n=noteMatches(); $('rules').replaceChildren();rules.forEach((r,i)=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=state.on[i];c.onchange=()=>{state.on[i]=c.checked;save();};l.append(c,document.createTextNode(r[0]));if(i===8)l.title='성인 로맨스 연출 속도 조절 · 검열 해제 기능 아님';$('rules').append(l);if(i===8&&n?.policyMention){const info=document.createElement('small');info.textContent='관련 지침 감지';info.style.cssText='display:block;color:#9373B0;padding:0 0 5px';$('rules').append(info);}if(n?.ids.includes(i)){const hint=document.createElement('small');hint.textContent='유사 지침 감지 · OFF 권장';hint.style.cssText='display:block;color:#9373B0;padding:0 0 5px';$('rules').append(hint);}});$('strength').value=state.strength;$('enabled').checked=state.enabled;$('noteStatus').textContent=noteFailed?'유저노트 · 검사 실패':n?(n.ids.length?'유저노트 · 유사 지침 '+n.ids.length+'개 감지':'유저노트 · 유사 지침 없음'):'유저노트 · 검사 대기';$('noteInfo').textContent=noteFailed?'유저노트 창을 다시 열어 주세요.':n?'최근 검사: '+new Date(n.at).toLocaleString('ko-KR')+'\n미저장 편집 내용 포함\n자동 OFF 하지 않음':'유저노트 창을 열면 자동 검사합니다.';}
 const prefix={약함:'가능하면 다음 연출 기준을 따른다.',보통:'다음 연출 기준을 준수한다.',강력:'다음 연출 기준을 우선 준수한다.'};
 const registryKey=()=>key()+':sent061';
 function records(){try{const a=JSON.parse(localStorage.getItem(registryKey())||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.full==='string'&&typeof x.original==='string'&&typeof x.suffix==='string'):[];}catch{return [];}}
@@ -231,7 +231,7 @@ function cleanWire(){
 }
 const observer=new MutationObserver(changes=>{queueClean();if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{queueClean();queueNote();});
-const VERSION='0.8.8', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.8.9', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
