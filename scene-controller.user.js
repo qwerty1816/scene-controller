@@ -1,4 +1,4 @@
-/ ==UserScript==
+// ==UserScript==
 // @name 🎬 서사컨트롤러
 // @description 랙시들 전용 서사컨트롤러 🎬💜
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
