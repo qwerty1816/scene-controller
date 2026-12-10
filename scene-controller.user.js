@@ -4,7 +4,7 @@
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @namespace local.crack.scene
-// @version 0.7.15
+// @version 0.7.16
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -98,6 +98,51 @@ function cleanPortable(){
  }
 }
 
+
+// Final fallback: exact known suffix across arbitrary inline text nodes.
+// Preserve textContent for draft acknowledgement and never touch editable content.
+const sceneStarts=Object.values(prefix).map(sceneCompact);
+const sceneExcluded='[contenteditable],textarea,[role=dialog],pre,code,button,script,style';
+const sceneUser='[data-role="user"],[data-message-role="user"],[data-author-role="user"],.rounded-lg.break-all';
+const sceneAssistant='[data-role="assistant"],[data-message-role="assistant"],[data-author-role="assistant"]';
+function sceneTailIndex(raw,known){
+ const compact=sceneCompact(raw);
+ for(const pre of sceneStarts){let at=compact.lastIndexOf(pre);while(at>0){if(known.has(compact.slice(at)))return at;at=compact.lastIndexOf(pre,at-1);}}
+ return -1;
+}
+function cleanTextFallback(){
+ const list=records().filter(r=>r&&typeof r.suffix==='string'&&typeof r.original==='string');
+ const known=new Set(sceneCompactKnown);for(const r of list)known.add(sceneCompact(r.suffix));
+ const candidates=new Set(document.querySelectorAll('.wrtn-markdown,'+sceneUser));
+ for(const g of document.querySelectorAll('[data-message-group-id]')){
+  if(!g.querySelector('.wrtn-markdown,'+sceneUser))for(const e of g.querySelectorAll('p,div,span,article,section'))if(e.childElementCount<40)candidates.add(e);
+ }
+ for(const el of candidates){
+  if(!el.isConnected||el.closest(sceneExcluded)||el.closest(sceneAssistant)||el.querySelector(sceneAssistant)||el.querySelector('[contenteditable],textarea,[role=dialog]'))continue;
+  const g=el.closest('[data-message-group-id]');const badge=g?.querySelector('.memo-turn-badge');if(badge&&/답변/.test(badge.textContent))continue;
+  const raw=el.textContent;if(!raw||!sceneStarts.some(p=>sceneCompact(raw).includes(p)))continue;
+  const at=sceneTailIndex(raw,known);if(at<0)continue;
+  const compact=sceneCompact(raw),actual=list.find(r=>sceneCompact(r.original)===compact.slice(0,at)&&sceneCompact(r.suffix)===compact.slice(at));
+  if(!actual&&!el.closest(sceneUser))continue;
+  // Prefer the innermost complete message container, not an enclosing layout.
+  if([...el.children].some(ch=>sceneCompact(ch.textContent)===compact))continue;
+  const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const parts=[];let n,count=0;
+  while((n=walker.nextNode())){const value=n.data;const len=sceneCompact(value).length;parts.push({n,value,start:count,end:count+len});count+=len;}
+  if(count!==compact.length)continue;
+  for(const part of parts){
+   if(part.end<=at||!part.n.parentElement||part.n.parentElement.closest(sceneExcluded)||part.n.parentElement.closest('[data-scene-hidden="1"]'))continue;
+   let offset=0,seen=part.start;
+   while(offset<part.value.length&&seen<at){if(!/[\s\u200b\uFEFF*_`]/.test(part.value[offset]))seen++;offset++;}
+   if(seen<at)continue;
+   // A whole suffix-only element can be hidden without changing its text nodes.
+   let target=part.n.parentElement;
+   if(offset===0&&sceneCompact(target.textContent)===sceneCompact(part.value)&&target!==el){target.style.setProperty('display','none','important');target.dataset.sceneHidden='1';continue;}
+   const tail=offset?part.n.splitText(offset):part.n;
+   const span=document.createElement('span');span.dataset.sceneHidden='1';span.style.setProperty('display','none','important');tail.parentNode.insertBefore(span,tail);span.appendChild(tail);
+  }
+ }
+}
+
 function clean(){
  const list=records().filter(r=>r&&typeof r.suffix==='string'&&r.suffix&&typeof r.original==='string');
  const known=new Set(sceneKnown);for(const r of list)known.add(plain(r.suffix));
@@ -117,6 +162,7 @@ function clean(){
  }
  cleanLegacy();
  cleanPortable();
+ cleanTextFallback();
 }
 function sendButton(c){const scope=c.closest('form')||c.parentElement?.parentElement;if(!scope)return null;const bs=[...scope.querySelectorAll('button')].filter(b=>!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length);return bs.find(b=>/보내기|전송/.test((b.getAttribute('aria-label')||'')+' '+b.title)||b.classList.contains('bg-primary')&&(b.querySelector('svg path')?.getAttribute('d')||'').startsWith('M18.77'))||null;}
 // Clear only an unchanged draft after a newly rendered matching user message.
@@ -173,7 +219,7 @@ window.addEventListener('click',intercept,true);
 window.addEventListener('copy',e=>{const sel=window.getSelection();if(!sel||!e.clipboardData)return;const text=sel.toString();let out=text;for(const r of records()){out=out.split(r.full).join(r.original);if(out.includes(r.original+'\n\n'+r.suffix))out=out.split(r.original+'\n\n'+r.suffix).join(r.original);}if(out!==text){e.clipboardData.setData('text/plain',out);e.preventDefault();}},true);
 try{const cb=navigator.clipboard,write=cb.writeText.bind(cb);cb.writeText=text=>write(strip(String(text)));}catch{}
 let scheduled=false;const observer=new MutationObserver(()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;clean();});}});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-const VERSION='0.7.15', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.7.16', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
