@@ -4,7 +4,7 @@
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @namespace local.crack.scene
-// @version 0.7.12
+// @version 0.7.14
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -91,43 +91,60 @@ function clean(){
 }
 function sendButton(c){const scope=c.closest('form')||c.parentElement?.parentElement;if(!scope)return null;const bs=[...scope.querySelectorAll('button')].filter(b=>!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length);return bs.find(b=>/보내기|전송/.test((b.getAttribute('aria-label')||'')+' '+b.title)||b.classList.contains('bg-primary')&&(b.querySelector('svg path')?.getAttribute('d')||'').startsWith('M18.77'))||null;}
 // Clear only an unchanged draft after a newly rendered matching user message.
+let clearDiag='전송 대기';
+function reportClear(t){clearDiag=t;}
 function watchSentDraft(c,original,suffix){
- const pathname=location.pathname, read=()=>c.matches('textarea')?c.value:c.innerText;
+ const pathname=location.pathname,read=()=>c.matches('textarea')?c.value:c.innerText;
  const draft=read(), compact=t=>plain(t).replace(/\s/g,'');
  const expected=compact(original+suffix);
  const groups=()=>Array.from(document.querySelectorAll('[data-message-group-id]')).filter(g=>{
-  const id=g.getAttribute('data-message-group-id');
-  if(!id||/temp|pending/i.test(id))return false;
-  return Array.from(g.querySelectorAll('.wrtn-markdown,p,div,span')).some(el=>!el.closest('[contenteditable],textarea,[role=dialog]')&&compact(el.textContent)===expected);
- });
+ const id=g.getAttribute('data-message-group-id');return id&&!/temp|pending/i.test(id)&&Array.from(g.querySelectorAll('.wrtn-markdown,p,div,span')).some(el=>!el.closest('[contenteditable],textarea,[role=dialog]')&&compact(el.textContent)===expected);});
  const existing=new Set(groups().map(g=>g.getAttribute('data-message-group-id')));
- let stopped=false,timer,deadline,seenBusy=false;
- const stop=()=>{if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);c.removeEventListener('input',stop,true);c.removeEventListener('beforeinput',stop,true);};
- c.addEventListener('input',stop,true);c.addEventListener('beforeinput',stop,true);
+ let stopped=false,timer,deadline,seenBusy=false,matched=false;
+ const stop=()=>{if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);document.removeEventListener('beforeinput',changed,true);document.removeEventListener('input',changed,true);};
+ function changed(e){if(e.isTrusted&&(e.target===c||c.contains(e.target)||e.target===composer())){stop();reportClear('사용자 입력 감지 · 원문 보호');}}
+ document.addEventListener('beforeinput',changed,true);document.addEventListener('input',changed,true);
+ reportClear('전송 호출 · 새 메시지 확인 대기');
  function check(){
-  if(location.pathname!==pathname||!c.isConnected||composer()!==c||read()!==draft){stop();return;}
-  const n=locate();if(!n)return;
-  if(n.status.status!=='IDLE'){seenBusy=true;return;}
-  if(!seenBusy||!groups().some(g=>!existing.has(g.getAttribute('data-message-group-id'))))return;
-  stop();
-  try{
-   if(c.matches('textarea')){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(c,'');c.dispatchEvent(new Event('input',{bubbles:true}));return;}
-   const view=c.pmViewDesc?.view||c.pmViewDesc?.root?.view;
-   if(view?.dom===c&&view.state?.tr&&typeof view.dispatch==='function'){view.dispatch(view.state.tr.delete(0,view.state.doc.content.size));if(!read().trim())return;}
-   // Do not focus a blurred mobile editor or delete a different draft.
-   if(read()!==draft||document.activeElement!==c&&!c.contains(document.activeElement)){say('입력창 초기화 실패 · 직접 지워주세요');return;}
-   const sel=window.getSelection();if(!sel)return;const range=document.createRange();range.selectNodeContents(c);sel.removeAllRanges();sel.addRange(range);document.execCommand('delete',false,null);
-   if(read().trim())say('입력창 초기화 실패 · 직접 지워주세요');
-  }catch{say('입력창 초기화 실패 · 직접 지워주세요');}
+ if(location.pathname!==pathname){stop();reportClear('방 변경');return;}
+ if(!c.isConnected||composer()!==c){stop();reportClear('에디터 교체 · 삭제 중단');return;}
+ if(read()!==draft){stop();reportClear(read().trim()?'입력 변경 · 보호':'입력창 비워짐');return;}
+ const n=locate();if(n&&n.status.status!=='IDLE')seenBusy=true;
+ if(groups().some(g=>!existing.has(g.getAttribute('data-message-group-id'))))matched=true;
+ if(!matched){reportClear('새 메시지 미감지 · 상태 '+(n?.status.status||'미확인'));return;}
+ if(!n||n.status.status!=='IDLE'){reportClear('메시지 감지 · 응답 종료 대기');return;}
+ stop();
+ try{
+ if(c.matches('textarea')){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(c,'');c.dispatchEvent(new Event('input',{bubbles:true}));reportClear(read().trim()?'textarea 초기화 실패':'초기화 성공');return;}
+ const view=c.pmViewDesc?.view||c.pmViewDesc?.root?.view;
+ if(view?.dom===c&&view.state?.tr&&typeof view.dispatch==='function'){view.dispatch(view.state.tr.delete(0,view.state.doc.content.size));reportClear(read().trim()?'에디터 트랜잭션 실패':'초기화 성공');return;}
+ // Tiptap exposes its editor on the root in some builds; ProseMirror descriptors may be on descendants.
+ const candidates=[c,...c.querySelectorAll('.ProseMirror,[contenteditable=true],p')];
+ for(const el of candidates){
+  const editor=el.editor;
+  if(editor?.view?.dom===c&&typeof editor.commands?.clearContent==='function'){editor.commands.clearContent();reportClear(read().trim()?'Tiptap 초기화 실패':'초기화 성공 · Tiptap');return;}
+  const v=el.pmViewDesc?.view||el.pmViewDesc?.root?.view;
+  if(v?.dom===c&&v.state?.tr&&typeof v.dispatch==='function'){v.dispatch(v.state.tr.delete(0,v.state.doc.content.size));reportClear(read().trim()?'초기화 실패':'초기화 성공 · ProseMirror');return;}
  }
- timer=setInterval(check,200);deadline=setTimeout(()=>{stop();if(location.pathname===pathname&&c.isConnected&&read()===draft)say('입력창 초기화 중단 · 전송 결과 확인 필요');},180000);return stop;
+ // Native editing fallback, only after the unchanged draft and new message checks above.
+ const active=document.activeElement;
+ if(active&&active!==document.body&&active!==c&&!c.contains(active)&&active.matches('input,textarea,[contenteditable=true]')){reportClear('다른 입력창 사용 중 · 보호');return;}
+ c.focus({preventScroll:true});
+ if(document.activeElement!==c&&!c.contains(document.activeElement)){reportClear('포커스 확보 실패 · 원문 보호');return;}
+ const selection=window.getSelection();if(!selection){reportClear('선택 기능 없음');return;}
+ const range=document.createRange();range.selectNodeContents(c);selection.removeAllRanges();selection.addRange(range);
+ document.execCommand('delete',false,null);
+ if(!read().trim()){c.blur();reportClear('초기화 성공 · 기본 편집');}else reportClear('기본 편집 삭제 실패 · 원문 보호');
+ }catch(err){reportClear('초기화 예외 · '+(err?.name||'Error'));}
+ }
+ timer=setInterval(check,250);deadline=setTimeout(()=>{stop();reportClear('시간 초과 · '+clearDiag);},180000);return ()=>{stop();reportClear('전송 실패 · 원문 보호');};
 }
 function intercept(e){if(!state.enabled||!room()||!state.on.some(Boolean))return;const c=composer();if(!c)return;const b=sendButton(c);if(e.type==='click'&&(!b||!b.contains(e.target)))return;if(e.type==='keydown'&&(e.target!==c||e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.keyCode===229||!b))return;const n=locate();if(!n||n.status.status!=='IDLE'||busy){e.preventDefault();e.stopImmediatePropagation();say('전송 중단 · 상태 확인 실패');return;}const original=(c.matches('textarea')?c.value:c.innerText).trim();if(!original)return;const suffix=prefix[state.strength]+' '+rules.filter((_,i)=>state.on[i]).map(r=>r[1]).join(' ');const full=original+'\n\n*'+suffix+'*';e.preventDefault();e.stopImmediatePropagation();try{remember({original,suffix,full});}catch{say('저장 실패 · 전송하지 않음');return;}busy=true;const cancelClear=watchSentDraft(c,original,suffix);try{Promise.resolve(n.actions.sendMessage(full,{actionType:'click',onFail:()=>{cancelClear();say('전송 실패 · 자동 재시도 없음');}})).catch(()=>{cancelClear();say('전송 오류 · 자동 재시도 없음');});say('전송 호출 1회 · 결과 확인 필요');}catch{cancelClear();say('전송 오류 · 자동 재시도 없음');}finally{setTimeout(()=>busy=false,5000);}}
 window.addEventListener('click',intercept,true);
 window.addEventListener('copy',e=>{const sel=window.getSelection();if(!sel||!e.clipboardData)return;const text=sel.toString();let out=text;for(const r of records()){out=out.split(r.full).join(r.original);if(out.includes(r.original+'\n\n'+r.suffix))out=out.split(r.original+'\n\n'+r.suffix).join(r.original);}if(out!==text){e.clipboardData.setData('text/plain',out);e.preventDefault();}},true);
 try{const cb=navigator.clipboard,write=cb.writeText.bind(cb);cb.writeText=text=>write(strip(String(text)));}catch{}
 let scheduled=false;const observer=new MutationObserver(()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;clean();});}});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-const VERSION='0.7.12', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js'; // Set to the published HTTPS .user.js URL before distribution.
+const VERSION='0.7.14', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
