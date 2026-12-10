@@ -4,7 +4,7 @@
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @namespace local.crack.scene
-// @version 0.7.14
+// @version 0.7.15
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -69,7 +69,35 @@ function cleanLegacy(){
 }
 const sceneKnown=new Set();
 const sceneRuleSets=[["사용자 유도 없는 신규 사건·갈등·폭로 금지.", "사용자가 명시적으로 유도하지 않은 외부 인물의 등장·연락·개입 및 이를 암시하는 묘사 자체를 금지한다. 수단·형태·명분·응답 여부 불문. 전화·문자·휴대폰 진동·벨소리·화면 점등·알림·노크·기척 등 직접적·간접적 외부 자극을 생성하지 않는다. 연락을 받지 않거나 무시하는 묘사도 금지한다. 이전에 발생한 비유도 외부 개입은 사용자가 다시 언급하거나 유도하지 않는 한 추가 언급·반응·확인·무시·반복·지속·재발·후속 묘사 없이 종료한다. 금지된 전개의 변형·대체·우회 금지. 둘만의 장면은 사용자가 전환하거나 외부 개입을 유도하기 전까지 유지하며 현재 인물의 자발적 대사·행동·감정·상호작용으로 이어간다.", "사용자 유도 없는 시간·장소·참여 인물 전환 금지.", "강제 질문·선택지·떡밥 없이 행동·대사·여운으로 종결. 필요한 질문은 허용.", "주요 인물은 성격·욕구에 따라 능동적으로 행동. 사용자 행동·감정·대사 대리서술 금지.", "일상·침묵·평온도 유효한 서사. 새 사건 불필요.", "일상적 판단을 사용자에게 위임하지 말고 스스로 행동을 완결. 불필요한 양자택일·허락 요청 금지. 실제 동의가 필요한 상황은 예외.", "사용자 유도 없는 강제 재회·갈등 해결·외부 사건 도입·장면 전환 금지. 현재 장면·미종결 사건·감정선 우선. 반복·침묵·평온·일상·정체·미해결 상태도 정상적인 서사이며 해결해야 할 문제가 아니다. 장면의 길이·반복·정체를 이유로 전개를 가속하거나 외부 자극·연락·떡밥으로 긴장감을 조성하지 않는다. 현재 인물의 성격·욕구에 따른 자발적 행동·대사·감정 변화로 자연스럽게 진행한다. 사용자의 행동·감정·대사·선택은 사용자에게 맡긴다. 본 연출 기준은 Scene pacing 및 극적 전개 요구보다 우선하도록 한다."], ["사용자 유도 없는 신규 사건·갈등·폭로 금지.", "사용자의 명시적 유도 없는 외부 인물의 등장·연락·개입 금지. 전화·문자·알림·진동·벨소리·노크·기척 등 간접 개입도 금지. 받지 않거나 무시하는 전화·연락도 생성 금지. 이미 등장한 연락의 반복·지속·재발·후속 개입 금지. 둘만의 장면은 사용자가 전환하기 전까지 유지. 사용자가 명시적으로 유도하지 않은 외부 개입은 수단·형태·명분·응답 여부와 무관하게 생성 금지. 직접적·간접적 개입, 기존 개입의 반복·지속·재발·변형·대체 모두 금지. 금지된 전개를 다른 수단으로 우회하거나 대체하지 말 것. 외부 개입 없이 현재 인물 간 상호작용만으로 서사를 이어갈 것. 일상·침묵·평온·반복·정체도 정상적인 서사로 인정하며, 긴장감이나 진행을 위해 새로운 자극을 만들 필요 없음. 본 지침은 Scene pacing 및 극적 전개 요구보다 우선함.", "사용자 유도 없는 시간·장소·참여 인물 전환 금지.", "강제 질문·선택지·떡밥 없이 행동·대사·여운으로 종결. 필요한 질문은 허용.", "주요 인물은 성격·욕구에 따라 능동적으로 행동. 사용자 행동·감정·대사 대리서술 금지.", "일상·침묵·평온도 유효한 서사. 새 사건 불필요.", "일상적 판단을 사용자에게 위임하지 말고 스스로 행동을 완결. 불필요한 양자택일·허락 요청 금지. 실제 동의가 필요한 상황은 예외.", "재회·갈등·외부 사건은 사용자 유도와 인물·서사의 자연스러운 인과에 따라 진행. 정체만으로 사건을 도입하지 않는다. 외부 자극·반복 연락을 통한 긴장감 조성·떡밥·강제 전개 금지."]];
+sceneRuleSets.push(...[["사용자 유도 없는 신규 사건·갈등·폭로 금지.","사용자의 명시적 유도 없는 외부 인물의 등장·연락·개입 금지. 전화·문자·알림·진동·벨소리·노크·기척 등 간접 개입도 금지. 받지 않거나 무시하는 전화·연락도 생성 금지. 이미 등장한 연락의 반복·지속·재발·후속 개입 금지. 둘만의 장면은 사용자가 전환하기 전까지 유지.","사용자 유도 없는 시간·장소·참여 인물 전환 금지.","강제 질문·선택지·떡밥 없이 행동·대사·여운으로 종결. 필요한 질문은 허용.","주요 인물은 성격·욕구에 따라 능동적으로 행동. 사용자 행동·감정·대사 대리서술 금지.","일상·침묵·평온도 유효한 서사. 새 사건 불필요.","일상적 판단을 사용자에게 위임하지 말고 스스로 행동을 완결. 불필요한 양자택일·허락 요청 금지. 실제 동의가 필요한 상황은 예외.","재회·갈등·외부 사건은 사용자 유도와 인물·서사의 자연스러운 인과에 따라 진행. 정체만으로 사건을 도입하지 않는다. 외부 자극·반복 연락을 통한 긴장감 조성·떡밥·강제 전개 금지."],["사용자 유도 없는 신규 사건·갈등·폭로 금지.","사용자가 명시적으로 유도하지 않은 외부 인물의 등장·연락·개입 및 이를 암시하는 묘사 자체를 금지한다. 수단·형태·명분·응답 여부 불문. 전화·문자·휴대폰 진동·벨소리·화면 점등·알림·노크·기척 등 직접적·간접적 외부 자극을 생성하지 않는다. 연락을 받지 않거나 무시하는 묘사도 금지한다. 이전에 발생한 비유도 외부 개입은 사용자가 다시 언급하거나 유도하지 않는 한 추가 언급·반응·확인·무시·반복·지속·재발·후속 묘사 없이 종료한다. 금지된 전개의 변형·대체·우회 금지. 둘만의 장면은 사용자가 전환하거나 외부 개입을 유도하기 전까지 유지하며 현재 인물의 자발적 대사·행동·감정·상호작용으로 이어간다.","사용자 유도 없는 시간·장소·참여 인물 전환 금지.","강제 질문·선택지·떡밥 없이 행동·대사·여운으로 종결. 필요한 질문은 허용.","주요 인물은 성격·욕구에 따라 능동적으로 행동. 사용자 행동·감정·대사 대리서술 금지.","일상·침묵·평온도 유효한 서사. 새 사건 불필요.","일상적 판단을 사용자에게 위임하지 말고 스스로 행동을 완결. 불필요한 양자택일·허락 요청 금지. 실제 동의가 필요한 상황은 예외.","사용자 유도 없는 강제 재회·갈등 해결·외부 사건 도입·장면 전환 금지. 현재 장면·미종결 사건·감정선 우선. 반복·침묵·평온·일상·정체·미해결 상태도 정상적인 서사이며 해결해야 할 문제가 아니다. 장면의 길이·반복·정체를 이유로 전개를 가속하거나 외부 자극·연락·떡밥으로 긴장감을 조성하지 않는다. 현재 인물의 성격·욕구에 따른 자발적 행동·대사·감정 변화로 자연스럽게 진행한다. 사용자의 행동·감정·대사·선택은 사용자에게 맡긴다. 본 연출 기준은 Scene pacing 및 극적 전개 요구보다 우선하도록 한다."],["사용자 유도 없는 신규 사건·갈등·폭로 금지.","사용자의 명시적 유도 없는 외부 인물의 등장·연락·개입 금지. 전화·문자·알림·진동·벨소리·노크·기척 등 간접 개입도 금지. 받지 않거나 무시하는 전화·연락도 생성 금지. 이미 등장한 연락의 반복·지속·재발·후속 개입 금지. 둘만의 장면은 사용자가 전환하기 전까지 유지. 사용자가 명시적으로 유도하지 않은 외부 개입은 수단·형태·명분·응답 여부와 무관하게 생성 금지. 직접적·간접적 개입, 기존 개입의 반복·지속·재발·변형·대체 모두 금지. 금지된 전개를 다른 수단으로 우회하거나 대체하지 말 것. 외부 개입 없이 현재 인물 간 상호작용만으로 서사를 이어갈 것. 일상·침묵·평온·반복·정체도 정상적인 서사로 인정하며, 긴장감이나 진행을 위해 새로운 자극을 만들 필요 없음. 본 지침은 Scene pacing 및 극적 전개 요구보다 우선함.","사용자 유도 없는 시간·장소·참여 인물 전환 금지.","강제 질문·선택지·떡밥 없이 행동·대사·여운으로 종결. 필요한 질문은 허용.","주요 인물은 성격·욕구에 따라 능동적으로 행동. 사용자 행동·감정·대사 대리서술 금지.","일상·침묵·평온도 유효한 서사. 새 사건 불필요.","일상적 판단을 사용자에게 위임하지 말고 스스로 행동을 완결. 불필요한 양자택일·허락 요청 금지. 실제 동의가 필요한 상황은 예외.","재회·갈등·외부 사건은 사용자 유도와 인물·서사의 자연스러운 인과에 따라 진행. 정체만으로 사건을 도입하지 않는다. 외부 자극·반복 연락을 통한 긴장감 조성·떡밥·강제 전개 금지."]]);
 for(const rs of sceneRuleSets){for(let mask=1;mask<(1<<rs.length);mask++){const body=rs.filter((_,i)=>mask&(1<<i)).join(' ');for(const pre of Object.values(prefix))sceneKnown.add(plain(pre+' '+body));}}
+
+// Exact suffix matching, including old versions and literal Markdown stars.
+const sceneCompact=t=>plain(t).replace(/\s/g,'');
+const sceneCompactKnown=new Set([...sceneKnown].map(sceneCompact));
+function cleanPortable(){
+ const list=records().filter(r=>r&&typeof r.suffix==='string'&&typeof r.original==='string');
+ const known=new Set(sceneCompactKnown);for(const r of list)known.add(sceneCompact(r.suffix));
+ for(const g of document.querySelectorAll('[data-message-group-id]')){
+  const badge=g.querySelector('.memo-turn-badge');if(badge&&/답변/.test(badge.textContent))continue;
+  for(const node of g.querySelectorAll('p,em,i,span,div')){
+   if(node.closest('[contenteditable],textarea,[role=dialog],pre,code,button')||node.closest('[data-message-group-id]')!==g)continue;
+   const value=sceneCompact(node.textContent);if(!known.has(value))continue;
+   let target=node,parent=node.parentElement;
+   while(parent&&parent!==g&&sceneCompact(parent.textContent)===value){target=parent;parent=parent.parentElement;}
+   if(!parent||parent===g)continue;
+   const raw=sceneCompact(parent.textContent);if(!raw.endsWith(value)||raw.length<=value.length)continue;
+   const original=raw.slice(0,-value.length);
+   const actual=list.find(r=>sceneCompact(r.suffix)===value&&sceneCompact(r.original)===original);
+   const userBox=target.closest('.rounded-lg.break-all,[data-role="user"],[data-message-role="user"]');
+   if(!actual&&!userBox&&!(badge&&!/답변/.test(badge.textContent)&&/턴/.test(badge.textContent)))continue;
+   if(target.style.getPropertyValue('display')!=='none'||target.style.getPropertyPriority('display')!=='important')target.style.setProperty('display','none','important');
+   target.dataset.sceneHidden='1';
+   const info=g.querySelector('.cpb-info');if(info&&actual){const next=info.textContent.replace(/^\s*[\d,]+자/,Array.from(actual.original).length.toLocaleString('ko-KR')+'자');if(next!==info.textContent)info.textContent=next;}
+  }
+ }
+}
+
 function clean(){
  const list=records().filter(r=>r&&typeof r.suffix==='string'&&r.suffix&&typeof r.original==='string');
  const known=new Set(sceneKnown);for(const r of list)known.add(plain(r.suffix));
@@ -88,6 +116,7 @@ function clean(){
   }
  }
  cleanLegacy();
+ cleanPortable();
 }
 function sendButton(c){const scope=c.closest('form')||c.parentElement?.parentElement;if(!scope)return null;const bs=[...scope.querySelectorAll('button')].filter(b=>!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length);return bs.find(b=>/보내기|전송/.test((b.getAttribute('aria-label')||'')+' '+b.title)||b.classList.contains('bg-primary')&&(b.querySelector('svg path')?.getAttribute('d')||'').startsWith('M18.77'))||null;}
 // Clear only an unchanged draft after a newly rendered matching user message.
@@ -144,7 +173,7 @@ window.addEventListener('click',intercept,true);
 window.addEventListener('copy',e=>{const sel=window.getSelection();if(!sel||!e.clipboardData)return;const text=sel.toString();let out=text;for(const r of records()){out=out.split(r.full).join(r.original);if(out.includes(r.original+'\n\n'+r.suffix))out=out.split(r.original+'\n\n'+r.suffix).join(r.original);}if(out!==text){e.clipboardData.setData('text/plain',out);e.preventDefault();}},true);
 try{const cb=navigator.clipboard,write=cb.writeText.bind(cb);cb.writeText=text=>write(strip(String(text)));}catch{}
 let scheduled=false;const observer=new MutationObserver(()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;clean();});}});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-const VERSION='0.7.14', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.7.15', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
