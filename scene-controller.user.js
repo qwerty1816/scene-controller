@@ -4,7 +4,7 @@
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @namespace local.crack.scene
-// @version 0.7.17
+// @version 0.7.18
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -175,7 +175,7 @@ function watchSentDraft(c,original,suffix){
  const groups=()=>Array.from(document.querySelectorAll('[data-message-group-id]')).filter(g=>{
  const id=g.getAttribute('data-message-group-id');return id&&!/temp|pending/i.test(id)&&Array.from(g.querySelectorAll('.wrtn-markdown,p,div,span')).some(el=>!el.closest('[contenteditable],textarea,[role=dialog]')&&compact(el.textContent)===expected);});
  const existing=new Set(groups().map(g=>g.getAttribute('data-message-group-id')));
- let stopped=false,timer,deadline,seenBusy=false,matched=false;
+ let stopped=false,timer,deadline,matched=false;
  const stop=()=>{if(stopped)return;stopped=true;clearInterval(timer);clearTimeout(deadline);document.removeEventListener('beforeinput',changed,true);document.removeEventListener('input',changed,true);};
  function changed(e){if(e.isTrusted&&(e.target===c||c.contains(e.target)||e.target===composer())){stop();reportClear('사용자 입력 감지 · 원문 보호');}}
  document.addEventListener('beforeinput',changed,true);document.addEventListener('input',changed,true);
@@ -184,10 +184,12 @@ function watchSentDraft(c,original,suffix){
  if(location.pathname!==pathname){stop();reportClear('방 변경');return;}
  if(!c.isConnected||composer()!==c){stop();reportClear('에디터 교체 · 삭제 중단');return;}
  if(read()!==draft){stop();reportClear(read().trim()?'입력 변경 · 보호':'입력창 비워짐');return;}
- const n=locate();if(n&&n.status.status!=='IDLE')seenBusy=true;
- if(groups().some(g=>!existing.has(g.getAttribute('data-message-group-id'))))matched=true;
+ const n=locate();
+ matched=groups().some(g=>!existing.has(g.getAttribute('data-message-group-id')));
  if(!matched){reportClear('새 메시지 미감지 · 상태 '+(n?.status.status||'미확인'));return;}
- if(!n||n.status.status!=='IDLE'){reportClear('메시지 감지 · 응답 종료 대기');return;}
+ // A newly rendered matching non-pending message is sufficient for draft cleanup.
+ // Do not wait for the assistant response to finish.
+ if(!n){reportClear('메시지 감지 · 채팅 상태 확인 대기');return;}
  stop();
  try{
  if(c.matches('textarea')){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(c,'');c.dispatchEvent(new Event('input',{bubbles:true}));reportClear(read().trim()?'textarea 초기화 실패':'초기화 성공');return;}
@@ -219,7 +221,7 @@ window.addEventListener('click',intercept,true);
 window.addEventListener('copy',e=>{const sel=window.getSelection();if(!sel||!e.clipboardData)return;const text=sel.toString();let out=text;for(const r of records()){out=out.split(r.full).join(r.original);if(out.includes(r.original+'\n\n'+r.suffix))out=out.split(r.original+'\n\n'+r.suffix).join(r.original);}if(out!==text){e.clipboardData.setData('text/plain',out);e.preventDefault();}},true);
 try{const cb=navigator.clipboard,write=cb.writeText.bind(cb);cb.writeText=text=>write(strip(String(text)));}catch{}
 let scheduled=false;const observer=new MutationObserver(()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;clean();});}});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-const VERSION='0.7.17', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.7.18', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
