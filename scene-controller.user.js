@@ -4,7 +4,7 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.8.13
+// @version 0.8.14
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -42,7 +42,7 @@ function findNote(){for(const el of document.querySelectorAll('textarea')){if(el
 let noteFailed=false,noteTimer=0,lastNote=null,lastNotePath='';
 function queueNote(){if(noteTimer||document.hidden||!room())return;noteTimer=setTimeout(()=>{noteTimer=0;const el=findNote();if(!el){lastNote=null;return;}if(lastNote===el.value&&lastNotePath===location.pathname)return;lastNote=el.value;lastNotePath=location.pathname;try{localStorage.setItem(noteKey(),JSON.stringify({ids:detectNote(el.value),policyMention:hasPolicyMention(el.value),at:Date.now()}));noteFailed=false;}catch{noteFailed=true;lastNote=null;}if(root)render();},650);}
 document.addEventListener('input',e=>{if(e.target instanceof HTMLTextAreaElement&&!e.target.closest('#cuns-overlay'))queueNote();},true);
-const ruleDescriptions=['유저 유도 없는 신규 사건·갈등 억제','외부 인물·전화·문자 개입 억제','임의의 시간·장소·인물 전환 억제','강제 질문·선택지·떡밥 억제','고유 성격에 따른 행동·유저 대리서술 금지','일상·침묵·평온한 장면 허용','불필요한 허락·판단 위임 억제','억지 전개·급격한 상황 변화 억제','성인 로맨스의 자연스러운 감정선 유지'];
+const ruleDescriptions=['유저 유도 없는 신규 사건·갈등 억제','외부 인물·전화·문자 개입 억제','임의의 시간·장소·인물 전환 억제','강제 질문·선택지·떡밥 억제','고유 성격에 따른 행동·유저 대리서술 금지','일상·침묵·평온한 장면 허용','불필요한 허락·판단 위임 억제','억지 전개·급격한 상황 변화 억제','🥵랙시들 쐑 절대 지켜👊'];
 let openRuleHelp=-1;
 function render(){const n=noteMatches(); $('rules').replaceChildren();rules.forEach((r,i)=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=state.on[i];c.onchange=()=>{state.on[i]=c.checked;save();};const row=document.createElement('div'),name=document.createElement('span'),b=document.createElement('button'),desc=document.createElement('div');row.className='ruleRow';name.className='ruleName';name.textContent=r[0];b.type='button';b.className='ruleHelp';b.textContent='ⓘ';b.setAttribute('aria-label',r[0]+' 설명');b.setAttribute('aria-expanded',String(openRuleHelp===i));b.setAttribute('aria-controls','ruleHelp'+i);desc.id='ruleHelp'+i;desc.className='ruleDesc';desc.textContent=ruleDescriptions[i];desc.hidden=openRuleHelp!==i;b.onclick=()=>{openRuleHelp=openRuleHelp===i?-1:i;for(const [j,el] of Array.from($('rules').querySelectorAll('.ruleDesc')).entries())el.hidden=openRuleHelp!==j;for(const [j,el] of Array.from($('rules').querySelectorAll('.ruleHelp')).entries())el.setAttribute('aria-expanded',String(openRuleHelp===j));};l.append(c,name);row.append(l,b);$('rules').append(row,desc);if(i===8&&n?.policyMention){const info=document.createElement('small');info.textContent='관련 지침 감지';info.style.cssText='display:block;color:#9373B0;padding:0 0 5px';$('rules').append(info);}if(n?.ids.includes(i)){const hint=document.createElement('small');hint.textContent='유사 지침 감지 · ON/OFF 자유';hint.style.cssText='display:block;color:#9373B0;padding:0 0 5px';$('rules').append(hint);}});$('strength').value=state.strength;$('enabled').checked=state.enabled;$('noteStatus').textContent=noteFailed?'유저노트 · 검사 실패':n?(n.ids.length?'유저노트 · 유사 지침 '+n.ids.length+'개 감지':'유저노트 · 유사 지침 없음'):'유저노트 · 검사 대기';$('noteInfo').textContent=noteFailed?'유저노트 창을 다시 열어 주세요.':n?'최근 검사: '+new Date(n.at).toLocaleString('ko-KR')+'\n미저장 편집 내용 포함\n자동 OFF 하지 않음':'유저노트 창을 열면 자동 검사합니다.';}
 const prefix={약함:'가능하면 다음 연출 기준을 따른다.',보통:'다음 연출 기준을 준수한다.',강력:'다음 연출 기준을 우선 준수한다.'};
@@ -233,7 +233,7 @@ function cleanWire(){
 }
 const observer=new MutationObserver(changes=>{queueClean();if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{queueClean();queueNote();});
-const VERSION='0.8.13', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.8.14', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
