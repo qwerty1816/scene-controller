@@ -4,7 +4,7 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.8.25
+// @version 0.8.26
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -211,13 +211,21 @@ const sceneWire=(data,id,cfg)=>{
 // Read-only counter: uses exactly the same packet planner as the send hook.
 function previewCount(text,id,cfg){const r=sceneWire('42'+JSON.stringify(['send',{chatId:id,message:text}]),id,cfg);return {original:text.length,total:r?.record?.full.length??text.length,extra:r?.record?r.record.full.length-text.length:0,status:!cfg.enabled?'일시 중지':r?.skip?'길이 제한 · 생략':r?.record?['미압축','압축','초압축'][r.tier]:'미삽입'};}
 let counterEl=null,counterEditor=null,counterTT=null,counterMO=null,counterRAF=0,counterDetail=false,counterCache='',counterResult=null;
-function counterQueue(){if(!counterRAF)counterRAF=requestAnimationFrame(()=>{counterRAF=0;try{counterSync();}catch{counterEl?.remove();}});}
+function counterQueue(){if(!counterRAF)counterRAF=requestAnimationFrame(()=>{counterRAF=0;try{counterSync();}catch{counterDetach();}});}
 function counterBind(el){if(el===counterEditor)return;try{counterTT?.off('update',counterQueue);counterTT?.off('transaction',counterQueue);}catch{}counterMO?.disconnect();counterEditor=el;counterTT=el?.editor||null;if(!el)return;try{counterTT?.on('update',counterQueue);counterTT?.on('transaction',counterQueue);}catch{}counterMO=new MutationObserver(counterQueue);counterMO.observe(el,{childList:true,subtree:true,characterData:true});}
 function counterText(el){if(typeof el.value==='string')return el.value;try{if(typeof el.editor?.getText==='function')return String(el.editor.getText({blockSeparator:'\n'}));}catch{}return el.textContent?String(el.innerText??el.textContent).replace(/\n$/,''):'';}
 function counterSend(el){for(let box=el.parentElement,i=0;box&&i<5;box=box.parentElement,i++){const candidates=[...box.querySelectorAll('button')].filter(b=>b.getClientRects().length&&!b.closest('[role=dialog],#scene-count')&&(b.querySelector('path[d^="M18.77"],path[d^="M18.38 12.88"]')||/^(전송|보내기|send)$/i.test((b.getAttribute('aria-label')||b.title||'').trim())));if(candidates.length===1)return candidates[0];for(const row of box.querySelectorAll('.justify-between.items-center')){const last=row.lastElementChild;const b=last?.matches('button')?last:[...last?.querySelectorAll(':scope > button')||[]].pop();if(b?.type==='submit'&&b.querySelector('svg')&&b.getClientRects().length)return b;}}return null;}
-function counterSync(){const cfg=load(),el=room()&&cfg.counter&&!document.hidden?composer():null;counterBind(el||null);const b=el&&counterSend(el);if(!b){counterEl?.remove();counterDetail=false;return;}const rect=b.getBoundingClientRect();if(rect.top<0||rect.bottom>innerHeight){counterEl?.remove();return;}if(!counterEl){counterEl=document.createElement('button');counterEl.id='scene-count';counterEl.type='button';counterEl.style.cssText='position:fixed;z-index:900;border:0;border-radius:5px;padding:1px 3px;background:rgba(45,35,55,.88);font:10px/12px system-ui;white-space:nowrap;text-align:center;cursor:pointer;';counterEl.onclick=()=>{counterDetail=!counterDetail;counterCache="";counterQueue();};}if(!counterEl.isConnected)document.body.append(counterEl);const text=counterText(el),k=JSON.stringify([location.pathname,text,cfg]);if(k!==counterCache){counterCache=k;counterResult=previewCount(text,room(),cfg);}const r=counterResult;const label=counterDetail?`원문 ${r.original}자 · 지침 ${r.extra}자\n예상 ${r.total}/2000 · ${r.status}`:`${r.total}/2000${r.extra?'\n+'+r.extra:''}`;if(counterEl.textContent!==label)counterEl.textContent=label;counterEl.style.whiteSpace='pre';counterEl.style.color=r.total>=2000?'#ff9999':r.total>=1800?'#ffd080':'#eee4fa';counterEl.title='예상 전송 길이 · 다른 확프 지침 제외';counterEl.setAttribute('aria-label',`원문 ${r.original}자, 지침 ${r.extra}자, 예상 ${r.total}자, ${r.status}`);counterEl.style.left=Math.max(2,Math.min(innerWidth-counterEl.offsetWidth-2,rect.left+rect.width/2-counterEl.offsetWidth/2))+'px';const top=rect.top-counterEl.offsetHeight-4;const er=el.getBoundingClientRect();if(top<Math.max(0,er.top)){counterEl.remove();return;}counterEl.style.top=top+'px';}
-for(const ev of ['input','compositionend','scroll','resize'])window.addEventListener(ev,counterQueue,{capture:true,passive:true});
-document.addEventListener('visibilitychange',counterQueue);window.visualViewport?.addEventListener('resize',counterQueue);window.visualViewport?.addEventListener('scroll',counterQueue);setInterval(()=>{if(!document.hidden)counterQueue();},350);counterQueue();
+let counterHost=null,counterHostPosition=null;
+function counterDetach(){counterEl?.remove();if(counterHost&&counterHostPosition!==null&&counterHost.style.position==='relative')counterHost.style.position=counterHostPosition;counterHost=null;counterHostPosition=null;}
+function counterSync(){const cfg=load(),el=room()&&cfg.counter&&!document.hidden?composer():null;counterBind(el||null);const b=el&&counterSend(el);const parent=b?.parentElement;if(!parent){counterDetach();counterDetail=false;return;}
+if(counterHost!==parent){counterDetach();counterHost=parent;if(getComputedStyle(parent).position==='static'){counterHostPosition=parent.style.position;parent.style.position='relative';}}
+if(!counterEl){counterEl=document.createElement('button');counterEl.id='scene-count';counterEl.type='button';counterEl.style.cssText='position:absolute;z-index:3;border:0;border-radius:5px;padding:1px 3px;background:rgba(45,35,55,.88);font:10px/12px system-ui;white-space:pre;text-align:center;cursor:pointer;transform:translate(-50%,-100%);margin:0;';counterEl.onclick=e=>{e.stopPropagation();counterDetail=!counterDetail;counterCache='';counterQueue();};}
+if(counterEl.parentElement!==parent)parent.insertBefore(counterEl,b);
+const text=counterText(el),k=JSON.stringify([location.pathname,text,cfg]);if(k!==counterCache){counterCache=k;counterResult=previewCount(text,room(),cfg);}const r=counterResult;const label=counterDetail?`원문 ${r.original}자 · 지침 ${r.extra}자\n예상 ${r.total}/2000 · ${r.status}`:`${r.total}/2000${r.extra?'\n+'+r.extra:''}`;if(counterEl.textContent!==label)counterEl.textContent=label;counterEl.style.color=r.total>=2000?'#ff9999':r.total>=1800?'#ffd080':'#eee4fa';counterEl.title='예상 전송 길이 · 다른 확프 지침 제외';counterEl.setAttribute('aria-label',`원문 ${r.original}자, 지침 ${r.extra}자, 예상 ${r.total}자, ${r.status}`);
+// Anchor in the send button's own parent, never in viewport coordinates.
+if(b.offsetParent!==parent){counterDetach();return;}const x=b.offsetLeft+b.offsetWidth/2,y=b.offsetTop-3;counterEl.style.left=x+'px';counterEl.style.top=y+'px';if(counterDetail){counterEl.style.transform='translate(-100%,-100%)';counterEl.style.left=(b.offsetLeft+b.offsetWidth)+'px';}else counterEl.style.transform='translate(-50%,-100%)';}
+for(const ev of ['input','compositionend','resize'])window.addEventListener(ev,counterQueue,{capture:true,passive:true});
+document.addEventListener('visibilitychange',counterQueue);setInterval(()=>{if(!document.hidden)counterQueue();},350);counterQueue();
 
 const nativeSend=WebSocket.prototype.send;
 WebSocket.prototype.send=function(data){
@@ -251,7 +259,7 @@ function cleanWire(){
 }
 const observer=new MutationObserver(changes=>{queueClean();if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{queueClean();queueNote();});
-const VERSION='0.8.25', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.8.26', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.v077';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
