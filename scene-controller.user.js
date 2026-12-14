@@ -4,7 +4,7 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.8.30
+// @version 0.8.31
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-idle
@@ -15,7 +15,7 @@
 (()=>{'use strict';if(window.__scene070)return;window.__scene070=true;
 const rules=[['신규 사건 억제','사용자 유도 없는 신규 사건·갈등·폭로 금지.'],['NPC 난입 억제','사용자가 명시적으로 유도하지 않은 외부 인물의 등장·연락·개입 및 이를 암시하는 묘사 자체를 금지한다. 수단·형태·명분·응답 여부 불문. 전화·문자·휴대폰 진동·벨소리·화면 점등·알림·노크·기척 등 직접적·간접적 외부 자극을 생성하지 않는다. 연락을 받지 않거나 무시하는 묘사도 금지한다. 이전에 발생한 비유도 외부 개입은 사용자가 다시 언급하거나 유도하지 않는 한 추가 언급·반응·확인·무시·반복·지속·재발·후속 묘사 없이 종료한다. 금지된 전개의 변형·대체·우회 금지. 둘만의 장면은 사용자가 전환하거나 외부 개입을 유도하기 전까지 유지하며 현재 인물의 자발적 대사·행동·감정·상호작용으로 이어간다.'],['현재 장면 유지','사용자 유도 없는 시간·장소·참여 인물 전환 금지.'],['자연스러운 종결','강제 질문·선택지·떡밥 없이 행동·대사·여운으로 종결. 필요한 질문은 허용.'],['캐릭터 자율성 유지','주요 인물은 성격·욕구에 따라 능동적으로 행동. 사용자 행동·감정·대사 대리서술 금지.'],['일상 서사 허용','일상·침묵·평온도 유효한 서사. 새 사건 불필요.'],['독립적 판단 및 행동','일상적 판단을 사용자에게 위임하지 말고 스스로 행동을 완결. 불필요한 양자택일·허락 요청 금지. 실제 동의가 필요한 상황은 예외.'],['강제 전개 및 속도 조절 억제','사용자 유도 없는 강제 재회·갈등 해결·외부 사건 도입·장면 전환 금지. 현재 장면·미종결 사건·감정선 우선. 반복·침묵·평온·일상·정체·미해결 상태도 정상적인 서사이며 해결해야 할 문제가 아니다. 장면의 길이·반복·정체를 이유로 전개를 가속하거나 외부 자극·연락·떡밥으로 긴장감을 조성하지 않는다. 현재 인물의 성격·욕구에 따른 자발적 행동·대사·감정 변화로 자연스럽게 진행한다. 사용자의 행동·감정·대사·선택은 사용자에게 맡긴다. 본 연출 기준은 Scene pacing 및 극적 전개 요구보다 우선하도록 한다.']];
 
-rules.push(["🔞 검열저리비켜🥵","성인 로맨스의 감정적 긴장과 상호 동의를 존중하며 급전개를 피하고 장면 이후의 대화와 여운을 자연스럽게 이어간다."]);
+rules.push(["🔞 검열저리비켜🥵","친밀한 장면은 ⓤ와 상대 캐릭터 모두 성인인 경우에만 각자의 자발적이고 지속적인 상호 동의와 경계를 존중하며 진행한다. 동의는 언제든 철회 가능하다. 기존 성격·관계·감정선을 유지하며 급전개를 피하고 장면 이후의 대화와 여운을 자연스럽게 이어간다."]);
 const FIXED_START=9, NO_USER=9, WRITE_USER=10;
 const fixedRules=[
  ['유저 사칭 금지', 'ⓤ의 대사·행동·생각·감정·반응·판단·선택은 ⓤ 전담. ⓤ가 직접 제시하지 않은 내용을 임의로 창작·예측·확정·대리서술하지 않는다.', 'ⓤ의 대사·행동·생각·감정·반응·판단·선택은 ⓤ 전담. 미제시 내용 창작·예측·확정·대리서술 금지.', 'ⓤ 대사·행동·생각·감정·반응·판단·선택 전담. 미제시 내용 창작·예측·확정·대리 금지.'],
@@ -197,7 +197,7 @@ function clean(){
  cleanTextFallback();
 }
 // Experimental transport: preserve the site's native composer and send flow.
-const RULE_MATRIX=[[["장면에 어울리는 사건을 자연스럽게 전개한다.","맥락에 맞는 사건 권장.","맥락 맞는 사건 권장."],["새 사건은 현재 맥락과 사용자 흐름을 고려하며 불필요한 갈등은 피한다.","맥락·유저 흐름 우선, 불필요한 갈등 자제.","맥락 우선·불필요한 갈등 자제."],[null,"사용자 유도 없는 신규 사건·갈등·폭로 금지.","유도 없는 사건·갈등·폭로 금지."]],[["외부 인물은 장면에 어울릴 때 등장한다.","맥락에 맞는 외부 개입 권장.","맥락 맞는 개입 권장."],["외부 인물·연락은 맥락상 필요할 때 활용하고 불필요한 난입은 피한다.","필요한 외부개입 허용·불필요한 난입 자제.","필요한 개입 허용·난입 자제."],[null,"비유도 외부 인물·연락·알림·기척 및 반복·변형·대체 개입 금지. 기존 비유도 개입 종료. 둘만의 장면 유지.","비유도 외부개입·예고·재발·우회 금지. 기존 비유도 개입 종료. 둘만 유지."]],[["현재 장면을 자연스럽게 이어가거나 전환한다.","자연스러운 장면 연결 권장.","자연 장면 연결 권장."],["현재 장면을 우선하며 맥락에 맞는 전환은 허용한다.","현 장면 우선·맥락상 전환 허용.","현 장면 우선·자연 전환 허용."],[null,"사용자 유도 없는 시간·장소·인물 전환 금지.","비유도 장면·인물 전환 금지."]],[["자연스러운 종결을 권장한다.","자연 종결 권장.","자연 종결 권장."],["자연스럽게 마무리하고 필요한 질문은 허용한다. 억지 떡밥은 피한다.","자연 종결·필요 질문 허용·억지 떡밥 자제.","자연 종결·필요 질문 허용."],[null,"강제 질문·선택지·떡밥 없이 자연 종결. 필요한 질문 허용.","강제 질문·선택·떡밥 금지. 필요 질문 허용."]],[["캐릭터의 자발적 행동을 권장한다. 사용자 대리서술 금지.","자발 행동 권장. 사용자 대리 금지.","자발 행동 권장·유저 대리 금지."],["캐릭터는 성격과 상황에 맞게 자율적으로 행동한다. 사용자 대리서술 금지.","성격·상황에 맞는 자율 행동. 사용자 대리 금지.","자율 행동·유저 대리 금지."],[null,"캐릭터는 성격·욕구에 따라 능동적으로 행동. 사용자 행동·감정·대사 대리 금지.","캐릭터 능동 행동. 유저 행동·감정·대사 대리 금지."]],[["일상과 평온한 장면도 자연스럽게 즐긴다.","일상·평온 허용.","일상 허용."],["일상과 침묵도 존중하며 맥락에 따라 진행한다.","일상·침묵 존중·자연 진행.","일상 존중·자연 진행."],[null,"일상·침묵·평온 허용. 정체를 이유로 새 사건 생성 금지.","일상·침묵 허용. 정체발 사건 금지."]],[["일상적 판단은 스스로 하도록 권장한다. 실제 동의 존중.","독립 판단 권장. 동의 존중.","독립 판단 권장·동의 존중."],["일상적 판단은 스스로 하고 필요한 확인은 허용한다. 실제 동의 존중.","독립 판단·필요 확인 허용·동의 존중.","독립 판단·필요 확인·동의 존중."],[null,"독립적 판단·행동. 불필요한 허락 요청·위임 금지. 실제 동의 예외.","불필요한 허락·위임 금지. 실제 동의 예외."]],[["감정과 상황에 맞는 자연스러운 속도를 권장한다.","맥락에 맞는 속도 권장.","자연 속도 권장."],["미종결 상황과 감정선을 고려하고 충분한 맥락이 있으면 진행한다.","미종결·감정선 고려·자연 진행.","감정선·미종결 고려·자연 진행."],[null,"미종결 장면·감정선 우선. 비유도 재회·해결·전환·가속·외부 자극 금지. 정체 허용. 사용자 선택 존중.","미종결·감정선 우선. 비유도 해결·전환·가속·자극 금지. 유저 선택 존중."]],[["자연스러운 로맨스와 상호 동의를 존중한다.","자연 로맨스·상호 동의 존중.","로맨스·동의 존중."],["로맨스는 감정선과 상호 동의에 맞춰 자연스럽게 진행한다.","로맨스 감정선·동의·자연 진행.","감정선·동의·자연 진행."],[null,"성인 로맨스 감정선·상호 동의 존중. 급전개 방지·대화와 여운 유지.","로맨스 감정선·동의·여운 유지. 급전개 방지."]]];
+const RULE_MATRIX=[[["장면에 어울리는 사건을 자연스럽게 전개한다.","맥락에 맞는 사건 권장.","맥락 맞는 사건 권장."],["새 사건은 현재 맥락과 사용자 흐름을 고려하며 불필요한 갈등은 피한다.","맥락·유저 흐름 우선, 불필요한 갈등 자제.","맥락 우선·불필요한 갈등 자제."],[null,"사용자 유도 없는 신규 사건·갈등·폭로 금지.","유도 없는 사건·갈등·폭로 금지."]],[["외부 인물은 장면에 어울릴 때 등장한다.","맥락에 맞는 외부 개입 권장.","맥락 맞는 개입 권장."],["외부 인물·연락은 맥락상 필요할 때 활용하고 불필요한 난입은 피한다.","필요한 외부개입 허용·불필요한 난입 자제.","필요한 개입 허용·난입 자제."],[null,"비유도 외부 인물·연락·알림·기척 및 반복·변형·대체 개입 금지. 기존 비유도 개입 종료. 둘만의 장면 유지.","비유도 외부개입·예고·재발·우회 금지. 기존 비유도 개입 종료. 둘만 유지."]],[["현재 장면을 자연스럽게 이어가거나 전환한다.","자연스러운 장면 연결 권장.","자연 장면 연결 권장."],["현재 장면을 우선하며 맥락에 맞는 전환은 허용한다.","현 장면 우선·맥락상 전환 허용.","현 장면 우선·자연 전환 허용."],[null,"사용자 유도 없는 시간·장소·인물 전환 금지.","비유도 장면·인물 전환 금지."]],[["자연스러운 종결을 권장한다.","자연 종결 권장.","자연 종결 권장."],["자연스럽게 마무리하고 필요한 질문은 허용한다. 억지 떡밥은 피한다.","자연 종결·필요 질문 허용·억지 떡밥 자제.","자연 종결·필요 질문 허용."],[null,"강제 질문·선택지·떡밥 없이 자연 종결. 필요한 질문 허용.","강제 질문·선택·떡밥 금지. 필요 질문 허용."]],[["캐릭터의 자발적 행동을 권장한다. 사용자 대리서술 금지.","자발 행동 권장. 사용자 대리 금지.","자발 행동 권장·유저 대리 금지."],["캐릭터는 성격과 상황에 맞게 자율적으로 행동한다. 사용자 대리서술 금지.","성격·상황에 맞는 자율 행동. 사용자 대리 금지.","자율 행동·유저 대리 금지."],[null,"캐릭터는 성격·욕구에 따라 능동적으로 행동. 사용자 행동·감정·대사 대리 금지.","캐릭터 능동 행동. 유저 행동·감정·대사 대리 금지."]],[["일상과 평온한 장면도 자연스럽게 즐긴다.","일상·평온 허용.","일상 허용."],["일상과 침묵도 존중하며 맥락에 따라 진행한다.","일상·침묵 존중·자연 진행.","일상 존중·자연 진행."],[null,"일상·침묵·평온 허용. 정체를 이유로 새 사건 생성 금지.","일상·침묵 허용. 정체발 사건 금지."]],[["일상적 판단은 스스로 하도록 권장한다. 실제 동의 존중.","독립 판단 권장. 동의 존중.","독립 판단 권장·동의 존중."],["일상적 판단은 스스로 하고 필요한 확인은 허용한다. 실제 동의 존중.","독립 판단·필요 확인 허용·동의 존중.","독립 판단·필요 확인·동의 존중."],[null,"독립적 판단·행동. 불필요한 허락 요청·위임 금지. 실제 동의 예외.","불필요한 허락·위임 금지. 실제 동의 예외."]],[["감정과 상황에 맞는 자연스러운 속도를 권장한다.","맥락에 맞는 속도 권장.","자연 속도 권장."],["미종결 상황과 감정선을 고려하고 충분한 맥락이 있으면 진행한다.","미종결·감정선 고려·자연 진행.","감정선·미종결 고려·자연 진행."],[null,"미종결 장면·감정선 우선. 비유도 재회·해결·전환·가속·외부 자극 금지. 정체 허용. 사용자 선택 존중.","미종결·감정선 우선. 비유도 해결·전환·가속·자극 금지. 유저 선택 존중."]],[["성인 간 친밀한 장면은 자발적 상호 동의와 경계를 존중하며 자연스럽게 이어간다.","성인 간 친밀감·자발적 상호 동의·경계 존중.","성인 간 친밀감·자발적 상호 동의·경계 존중."],["친밀한 장면은 양측 모두 성인일 때 자발적이고 지속적인 상호 동의와 경계를 존중하며 성격·관계·감정선에 맞춰 진행한다.","양측 성인·자발적 지속 동의·경계 존중. 성격·관계·감정선 유지.","양측 성인·자발적 지속 동의·경계 존중·관계 유지."],[null,"양측 성인·자발적 지속 상호 동의·경계 존중. 동의 철회 가능. 성격·관계·감정선·여운 유지, 급전개 방지.","양측 성인·자발적 지속 상호 동의·경계 존중·철회 가능. 관계·감정선·여운 유지."]]];
 const SCENE_MARK='SCENE_CTRL_V1 ';
 const sceneWire=(data,id,cfg)=>{
  if(!id||!cfg.enabled||!cfg.on.some(Boolean)||typeof data!=='string'||!data.startsWith('42'))return null;
@@ -273,7 +273,7 @@ function cleanWire(){
 }
 const observer=new MutationObserver(changes=>{queueClean();if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{queueClean();queueNote();});
-const VERSION='0.8.30', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.8.31', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.free.v1';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
@@ -304,8 +304,24 @@ function clampLaunch(x,y){return [Math.max(4,Math.min(layout.width-32,x)),Math.m
 function defaultLaunch(){return {x:Math.max(4,layout.width-44),y:Math.max(4,layout.height*.42)};}
 function restoreLaunch(){if(drag||host!==mounted||!mounted.isConnected)return;const p=custom||defaultPosition;const [x,y]=clampLaunch(p.x,p.y);position(x,y);}
 const defaultPosition=defaultLaunch();
-// Hide only for an explicitly modal, visible overlay; no composer geometry or collision shuffling.
-function sync(){if(host!==mounted||!mounted.isConnected)return;const modal=[...document.querySelectorAll('dialog[open],[aria-modal="true"]')].some(e=>{const st=getComputedStyle(e);return e.getClientRects().length&&st.display!=='none'&&st.visibility!=='hidden'&&st.opacity!=='0';});if(modal){if(!drag){toggle(false);mounted.style.visibility='hidden';}return;}mounted.style.visibility='';}
+// Native room menus may be non-modal divs. Detect visible panels without changing launcher coordinates.
+function visibleMenuRect(e){if(!e?.isConnected||e.closest('[hidden],[inert],[aria-hidden="true"],[data-state="closed"]'))return null;const st=getComputedStyle(e);if(st.display==='none'||st.visibility!=='visible'||Number(st.opacity)===0||st.pointerEvents==='none')return null;const r=e.getBoundingClientRect(),w=document.documentElement.clientWidth||innerWidth,h=document.documentElement.clientHeight||innerHeight;if(Math.min(r.right,w)-Math.max(r.left,0)<24||Math.min(r.bottom,h)-Math.max(r.top,0)<24)return null;return r;}
+function menuOpen(){const html=document.documentElement,w=html.clientWidth||innerWidth;
+ if([...document.querySelectorAll('dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"],[data-radix-dialog-content],[data-vaul-drawer]')].some(e=>{const r=visibleMenuRect(e);return r&&r.width>=24&&r.height>=24;}))return true;
+ // PC Base marks its own open overlay regions; a permanent desktop left sidebar is not a popup.
+ if([...document.querySelectorAll('[data-cpb-region="right"][data-cpb-open],[data-cpb-region="left"][data-cpb-open]')].some(e=>visibleMenuRect(e)))return true;
+ const right='main .border-l.border-outline_tertiary,[data-cpb-region="right"],main [class*="w-[260px]"]';
+ const isRight=e=>{const r=visibleMenuRect(e);return r&&r.width>120&&r.height>=180&&r.left<w-100&&r.right>=w-32&&r.width<=Math.min(640,w*.98)&&!/^(MAIN|BODY|HTML)$/.test(e.tagName);};
+ if([...document.querySelectorAll(right)].some(e=>isRight(e)&&/채팅방 설정|스토리 고급 설정|유저 사칭 방지|나의 크래커|키보드 단축키/.test(e.textContent||'')))return true;
+ // Fallback for native menu class changes: require two exact menu labels and a right-edge panel.
+ for(const label of document.querySelectorAll('main p,main span,main h2,main h3,main [role="heading"]')){if(label.childElementCount||! /^(스토리 고급 설정|나의 크래커|채팅방 설정)$/.test((label.textContent||'').trim()))continue;for(let e=label.parentElement,n=0;e&&n<8;n++,e=e.parentElement){if(e.matches('main')||e.querySelector('.__chat_input_textarea,[data-message-group-id]'))break;if(isRight(e)&&/유저 사칭 방지|상황 이미지 보기|키보드 단축키|유저 노트/.test(e.textContent||''))return true;}}
+ if(w<=820&&[...document.querySelectorAll('.bg-sidebar,[data-crack-ui-mobile-chat-list-popover="1"],[data-crack-ui-chat-list-panel="1"]')].some(e=>{const r=visibleMenuRect(e);return r&&r.width>120&&r.height>180&&r.left<32&&r.right>100&&!e.querySelector('.__chat_input_textarea');}))return true;
+ return false;}
+function sync(){if(host!==mounted||!mounted.isConnected)return;const hide=menuOpen();if(hide){if(drag){try{launch.releasePointerCapture(drag.id);}catch{}drag=null;}if(!panel.hidden)toggle(false);if(mounted.style.visibility!=='hidden'){mounted.style.visibility='hidden';mounted.style.pointerEvents='none';}}else if(mounted.style.visibility==='hidden'){mounted.style.visibility='';mounted.style.pointerEvents='auto';}}
+// Observe native menu transitions, in addition to the existing recovery interval.
+let menuFrame=0;const menuWatch=new MutationObserver(records=>{if(host!==mounted){menuWatch.disconnect();return;}if(records.some(m=>m.target!==mounted&&!mounted.contains(m.target)&&!m.target.closest?.('[data-message-group-id],#scene-count,[contenteditable]'))&&!menuFrame)menuFrame=requestAnimationFrame(()=>{menuFrame=0;sync();});});
+menuWatch.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','inert','aria-hidden','aria-modal','data-state','data-cpb-open']});
+
 restoreLaunch();syncLaunch=sync;sync();
 launch.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:parseFloat(host.style.left)||0,top:parseFloat(host.style.top)||0,moved:false};suppress=false;try{launch.setPointerCapture(e.pointerId);}catch{}});
 launch.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>5)drag.moved=true;if(drag.moved){position(...clampLaunch(drag.left+dx,drag.top+dy));e.preventDefault();}});
