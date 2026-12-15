@@ -4,10 +4,10 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.8.39
+// @version 0.8.42
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
-// @run-at document-idle
+// @run-at document-end
 // @grant none
 // @sandbox raw
 // @inject-into page
@@ -313,7 +313,7 @@ function cleanWire(){
 }
 const observer=new MutationObserver(changes=>{queueClean();if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{queueClean();queueNote();});
-const VERSION='0.8.39', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.8.42', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.free.v1';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
@@ -326,13 +326,30 @@ function mount(){if(host||!document.body||!isChatScreen())return;host=document.c
 #rules{max-height:none;overflow:visible}
 .ruleSeparator{height:1px;background:#ded3e9;margin:5px 0}
 #panel footer{margin-top:8px}
-#panel .master{margin:8px 0;padding:10px 12px}
-#panel .ruleRow label{padding:5px 0}
+#panel .master{margin:6px 0;padding:8px 10px;min-height:36px}
+#panel .ruleRow label{padding:4px 0}
+#panel #guideDetails summary{padding:4px 0}
+#panel #infoDetails small{display:block;line-height:1.4;margin:0 0 5px;letter-spacing:0}
+#panel #infoDetails summary{padding:3px 0}
+#panel .heading{margin:9px 0 4px}
+#panel footer{margin-top:5px}
 #panel #guideDetails div{max-height:none;overflow:visible}
-</style><button id="launch" aria-label="서사 컨트롤러" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 10h18v11H3zM3 10 1.8 5.5 19 1l1.2 4.5zM6 4.4l4 3.7m3-5.5 4 3.7M3 14h18"/></svg><span id="dot" hidden></span></button><section id="panel" hidden><header><div><small>SCENE CONTROLLER</small><h2>🎬 서사컨트롤러</h2><small id="version">v${VERSION} · 업데이트 확인 중</small></div><button id="close" aria-label="닫기">−</button></header><div id="panelBody"><div id="updateBox" hidden><b id="updateText"></b><a id="updateLink" target="_blank" rel="noopener noreferrer">업데이트하기</a></div><details id="guideDetails"><summary>👀 잠깐! 이용 안내</summary><div><p style="background:#eae2f2;color:#705a8b;border-radius:8px;padding:7px 9px;font-weight:600">📍 유사 지침 감지를 위해 유저노트를 한 번 열어주세요!</p><p style="background:#eae2f2;color:#705a8b;border-radius:8px;padding:7px 9px;font-weight:600">📌 OOC·단축어 사용 시 잠시 OFF, 사용 후 다시 ON 해주세요!</p><p>✦ 별도의 서사 제어 지침을 넣지 않고 서사컨트롤러만 사용해도 좋아요.</p><p>✦ 지침 준수율이 낮을 때는 유저노트·조아메모리 고정주입 병행을 권장해요.</p><p>✦ 글자 수 부족 시 선택한 강도를 최대한 유지하며 자동 압축하거나 삽입을 생략해요.</p><p>✦ 유사 지침이 감지되더라도 ON/OFF는 자유롭게 선택해 주세요.</p><p>※ 모델 및 서버 상태에 따라 효과가 달라질 수 있어요.</p></div></details><label class="master"><input id="enabled" type="checkbox">서사 제어 활성화</label><label class="master"><input id="counterEnabled" type="checkbox">예상 전송 글자 수 표시</label><details id="infoDetails"><summary>채팅 정보 표시 · 모든 방 공통</summary><div><label class="master"><input id="info0" type="checkbox">모델 · 서버 점수</label><small>현재 모델 아이콘과 서버 점수</small><label class="master"><input id="info1" type="checkbox">현재 방 진행 턴</label><small>서버 메시지 기준 유저 턴 수</small><label class="master"><input id="info2" type="checkbox">계정 잔여 크래커</label><small>서버 잔액 직접 조회 · 포켓 HUD 표시 중에는 중복 표시하지 않음</small></div></details><small id="storageStatus" hidden role="status" style="display:block;color:#9b3154;margin:4px 0 8px;line-height:1.5"></small><small id="pauseNotice" hidden role="status">⏸️ 서사 제어 일시 중지 · 지침 미삽입</small><details id="noteDetails"><summary id="noteStatus"></summary><small id="noteInfo"></small></details><fieldset id="intensityArea" aria-label="강도 설정"><div class="heading">CONTROL INTENSITY</div><div id="modeTabs"><button type="button" data-mode="global">전체 강도</button><button type="button" data-mode="individual">개별 강도</button></div><select id="mode" hidden aria-label="강도 설정 방식"><option value="global">전체 강도</option><option value="individual">개별 강도</option></select><select id="strength" hidden><option>약함</option><option>보통</option><option>강력</option></select><div id="strengthButtons"><button>약함</button><button>보통</button><button>강력</button></div><div id="levelLegend" hidden><span>● 약함</span><span>● 보통</span><span>● 강력</span></div><div id="rules"></div></fieldset><small id="status" hidden></small></div><footer><small>랙시들 전용 서사컨트롤러 🎬💜</small></footer></section>`;
-const launch=$('launch'),panel=$('panel'), mounted=host;placeOpenPanel=()=>{if(host===mounted)placePanel();};for(const id of ['noteDetails','guideDetails'])$(id).addEventListener('toggle',()=>placePanel());let drag=null, suppress=false, custom=null;
+#panelActions{display:flex;align-items:center;gap:4px;flex:none}#panelResize{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:#eae2f2;color:#88739f;touch-action:none;user-select:none;cursor:nesw-resize;padding:0}#panelResize svg{width:18px;height:18px}#panelReset{border:0;border-radius:8px;background:#eae2f2;color:#58446e;padding:7px;margin:4px 0;flex:none;align-self:flex-end;font-size:11px}
+</style><button id="launch" aria-label="서사 컨트롤러" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 10h18v11H3zM3 10 1.8 5.5 19 1l1.2 4.5zM6 4.4l4 3.7m3-5.5 4 3.7M3 14h18"/></svg><span id="dot" hidden></span></button><section id="panel" hidden><header><div><small>SCENE CONTROLLER</small><h2>🎬 서사컨트롤러</h2><small id="version">v${VERSION} · 업데이트 확인 중</small></div><div id="panelActions"><button type="button" id="panelResize" aria-label="설정창 크기 조절 · 드래그 또는 기본 크기 복원" title="드래그: 크기 조절 · 클릭: 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><button id="close" aria-label="닫기">−</button></div></header><button type="button" id="panelReset" hidden>기본 크기로 복원</button><div id="panelBody"><div id="updateBox" hidden><b id="updateText"></b><a id="updateLink" target="_blank" rel="noopener noreferrer">업데이트하기</a></div><details id="guideDetails"><summary>👀 잠깐! 이용 안내</summary><div><p style="background:#eae2f2;color:#705a8b;border-radius:8px;padding:7px 9px;font-weight:600">📍 유사 지침 감지를 위해 유저노트를 한 번 열어주세요!</p><p style="background:#eae2f2;color:#705a8b;border-radius:8px;padding:7px 9px;font-weight:600">📌 OOC·단축어 사용 시 잠시 OFF, 사용 후 다시 ON 해주세요!</p><p>✦ 별도의 서사 제어 지침을 넣지 않고 서사컨트롤러만 사용해도 좋아요.</p><p>✦ 지침 준수율이 낮을 때는 유저노트 또는 고정 주입 기능 병행을 권장해요.</p><p>✦ 글자 수 부족 시 선택한 강도를 최대한 유지하며 자동 압축하거나 삽입을 생략해요.</p><p>✦ 유사 지침이 감지되더라도 ON/OFF는 자유롭게 선택해 주세요.</p><p>※ 모델 및 서버 상태에 따라 효과가 달라질 수 있어요.</p></div></details><label class="master"><input id="enabled" type="checkbox">서사 제어 활성화</label><label class="master"><input id="counterEnabled" type="checkbox">예상 전송 글자 수 표시</label><details id="infoDetails"><summary>채팅 정보 표시 · 모든 방 공통</summary><div><label class="master"><input id="info0" type="checkbox">모델 · 서버 점수</label><small>모델 아이콘과 서버 점수를 입력창 상단으로 이동</small><label class="master"><input id="info1" type="checkbox">현재 방 진행 턴</label><small>입력창 상단에 현재 방의 누적 유저 턴 수 추가</small><label class="master"><input id="info2" type="checkbox">계정 잔여 크래커</label><small>입력창 상단에 계정 잔여 크래커 추가 · 자동 갱신</small></div></details><small id="storageStatus" hidden role="status" style="display:block;color:#9b3154;margin:4px 0 8px;line-height:1.5"></small><small id="pauseNotice" hidden role="status">⏸️ 서사 제어 일시 중지 · 지침 미삽입</small><details id="noteDetails"><summary id="noteStatus"></summary><small id="noteInfo"></small></details><fieldset id="intensityArea" aria-label="강도 설정"><div class="heading">CONTROL INTENSITY</div><div id="modeTabs"><button type="button" data-mode="global">전체 강도</button><button type="button" data-mode="individual">개별 강도</button></div><select id="mode" hidden aria-label="강도 설정 방식"><option value="global">전체 강도</option><option value="individual">개별 강도</option></select><select id="strength" hidden><option>약함</option><option>보통</option><option>강력</option></select><div id="strengthButtons"><button>약함</button><button>보통</button><button>강력</button></div><div id="levelLegend" hidden><span>● 약함</span><span>● 보통</span><span>● 강력</span></div><div id="rules"></div></fieldset><small id="status" hidden></small></div><footer><small>랙시들 전용 서사컨트롤러 🎬💜</small></footer></section>`;
+const launch=$('launch'),panel=$('panel'), mounted=host;placeOpenPanel=()=>{if(host===mounted)placePanel();};for(const id of ['noteDetails','guideDetails','infoDetails'])$(id).addEventListener('toggle',()=>placePanel());let drag=null, suppress=false, custom=null;
 function position(x,y){host.style.left=x+'px';host.style.top=y+'px';placePanel();}
-function placePanel(){if(panel.hidden)return;const v=viewportBounds();panel.style.setProperty('--scene-panel-max',Math.max(80,Math.min(v.height-16,Math.floor(v.height*.82)))+'px');panel.style.width=Math.min(320,Math.max(80,v.width-16))+'px';const r=launch.getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight;panel.style.left=Math.max(v.left+8,Math.min(v.left+v.width-w-8,r.right-w))+'px';panel.style.top=Math.max(v.top+8,Math.min(v.top+v.height-h-8,r.top-h-8>=v.top+8?r.top-h-8:r.bottom+8))+'px';}
+const sizeKey='crack.scene.panel.size.v1';let panelSize=null, sizeDrag=null;
+try{const p=JSON.parse(localStorage.getItem(sizeKey)||'null');if(p&&Number.isFinite(p.w)&&Number.isFinite(p.h)&&p.w>0&&p.h>0)panelSize=p;}catch{}
+function fitSize(w,h,v){const mw=Math.max(1,v.width-16),mh=Math.max(1,v.height-16);return {w:Math.min(mw,Math.max(Math.min(240,mw),w)),h:Math.min(mh,Math.max(Math.min(200,mh),h))};}
+function placePanel(){if(panel.hidden)return;const v=viewportBounds(),maxH=Math.max(80,Math.min(v.height-16,Math.floor(v.height*.82)));const size=panelSize?fitSize(panelSize.w,panelSize.h,v):null;panel.style.setProperty('--scene-panel-max',(size?size.h:maxH)+'px');panel.style.width=(size?size.w:Math.min(320,Math.max(80,v.width-16)))+'px';panel.style.height=size?size.h+'px':'';const r=launch.getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight;panel.style.left=Math.max(v.left+8,Math.min(v.left+v.width-w-8,r.right-w))+'px';panel.style.top=Math.max(v.top+8,Math.min(v.top+v.height-h-8,r.top-h-8>=v.top+8?r.top-h-8:r.bottom+8))+'px';}
+const grip=$('panelResize'),reset=$('panelReset');let skipResizeClick=false;
+grip.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;skipResizeClick=false;sizeDrag={id:e.pointerId,x:e.clientX,y:e.clientY,w:panel.offsetWidth,h:panel.offsetHeight,old:panelSize,moved:false};try{grip.setPointerCapture(e.pointerId);}catch{}e.preventDefault();});
+grip.addEventListener('pointermove',e=>{const d=sizeDrag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>5)d.moved=true;if(!d.moved)return;panelSize=fitSize(d.w+dx,d.h-dy,viewportBounds());placePanel();e.preventDefault();});
+function endSize(e){const d=sizeDrag;if(!d||d.id!==e.pointerId)return;sizeDrag=null;skipResizeClick=true;if(e.type==='pointerup'){if(d.moved){try{localStorage.setItem(sizeKey,JSON.stringify(panelSize));}catch{}reset.hidden=true;}else reset.hidden=!reset.hidden;}else panelSize=d.old;placePanel();}
+for(const event of ['pointerup','pointercancel','lostpointercapture'])grip.addEventListener(event,endSize);
+grip.onclick=()=>{if(skipResizeClick){skipResizeClick=false;return;}reset.hidden=!reset.hidden;placePanel();};
+reset.onclick=()=>{panelSize=null;try{localStorage.removeItem(sizeKey);}catch{}reset.hidden=true;placePanel();};
+
 function toggle(open){if(open&&availableVersion){ackVersion=availableVersion;clearTimeout(updateSignalTimer);updateSignalTimer=0;}panel.hidden=!open;launch.setAttribute('aria-expanded',String(open));placePanel();}
 try{const p=JSON.parse(localStorage.getItem(posKey)||'null');if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))custom=p;}catch{}
 function viewportBounds(){const v=window.visualViewport;return {left:v?.offsetLeft||0,top:v?.offsetTop||0,width:v?.width||innerWidth,height:v?.height||innerHeight};}
@@ -366,7 +383,17 @@ restoreLaunch();syncLaunch=sync;sync();
 launch.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:parseFloat(host.style.left)||0,top:parseFloat(host.style.top)||0,moved:false};suppress=false;try{launch.setPointerCapture(e.pointerId);}catch{}});
 launch.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>5)drag.moved=true;if(drag.moved){position(...clampLaunch(drag.left+dx,drag.top+dy));e.preventDefault();}});
 function finish(e){if(!drag||drag.id!==e.pointerId)return;suppress=true;const moved=drag.moved;if(moved&&e.type==='pointerup'){custom={x:parseFloat(host.style.left),y:parseFloat(host.style.top)};try{localStorage.setItem(posKey,JSON.stringify(custom));}catch{}}drag=null;if(e.type!=='pointerup'){restoreLaunch();return;}if(!moved)toggle(panel.hidden);}
-launch.addEventListener('pointerup',finish);launch.addEventListener('pointercancel',finish);launch.addEventListener('lostpointercapture',finish);launch.onclick=e=>{if(suppress){suppress=false;return;}if(e.detail===0)toggle(panel.hidden);};$('close').onclick=()=>toggle(false);
+launch.addEventListener('pointerup',finish);launch.addEventListener('pointercancel',finish);launch.addEventListener('lostpointercapture',finish);launch.onclick=e=>{if(suppress){suppress=false;return;}if(e.detail===0)toggle(panel.hidden);};// Keep panel gestures inside the shadow UI, without cancelling native scrolling or controls.
+for(const type of ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mouseup','touchstart','touchmove','touchend','touchcancel','click','dblclick','contextmenu']){
+  panel.addEventListener(type,e=>e.stopPropagation());
+}
+const closeButton=$('close');
+closeButton.style.touchAction='manipulation';
+closeButton.addEventListener('click',e=>{
+  e.preventDefault();e.stopPropagation();
+  // Close only after the actual click, not on touchend/pointerup.
+  toggle(false);
+});
 // Keyboard opening/closing, visual viewport scrolling and height-only resizes never move the launcher.
 const vv=window.visualViewport;
 const panelViewport=()=>{if(host!==mounted){vv?.removeEventListener('resize',panelViewport);vv?.removeEventListener('scroll',panelViewport);return;}placePanel();};
@@ -385,5 +412,12 @@ function syncUpdateSignal(version){
 async function checkUpdate(){if(!UPDATE_URL)return;try{const res=await fetch(UPDATE_URL+'?t='+Date.now(),{cache:'no-store',credentials:'omit'});if(!res.ok)throw Error();const code=await res.text();const v=code.match(/^\s*\/\/\s*@version\s+(\d+\.\d+\.\d+)\s*$/m)?.[1];if(!v)throw Error();if(host!==mounted)return;const a=v.split('.').map(Number),b=VERSION.split('.').map(Number);const newer=a.some((n,i)=>n>b[i]&&a.slice(0,i).every((x,j)=>x===b[j]));$('version').textContent='v'+VERSION+(newer?' · 새 버전 출시':' · 최신 버전');$('updateBox').hidden=!newer;$('dot').hidden=!newer;syncUpdateSignal(newer?v:'');$('updateText').textContent='v'+v+' 업데이트';$('updateLink').href=UPDATE_URL;placePanel();}catch{if(host===mounted)$('version').textContent='v'+VERSION+' · 업데이트 확인 실패';}}
 $('version').textContent='v'+VERSION; if(UPDATE_URL){checkUpdate();const timer=setInterval(()=>{if(host!==mounted){clearInterval(timer);return;}checkUpdate();},300000);}
 }
-setInterval(()=>{if(path!==location.pathname){clearTimeout(noteTimer);noteTimer=0;path=location.pathname;state=load();openRuleHelp=-1;lastNote=null;noteFailed=false;queueNote();if(host){host.remove();host=null;root=null;}}if(!isChatScreen()){if(host){host.remove();host=null;root=null;}return;}if(document.hidden)return;if(host&&!host.isConnected){host=null;root=null;syncLaunch=null;}if(!host){try{mount();}catch(e){console.warn("[Scene Controller] UI mount failed",e);host?.remove();host=null;root=null;syncLaunch=null;}}syncLaunch?.();},500);queueClean();queueNote();
+function refreshLauncher(){if(path!==location.pathname){clearTimeout(noteTimer);noteTimer=0;path=location.pathname;state=load();openRuleHelp=-1;lastNote=null;noteFailed=false;queueNote();if(host){host.remove();host=null;root=null;}}if(!isChatScreen()){if(host){host.remove();host=null;root=null;}return;}if(document.hidden)return;if(host&&!host.isConnected){host=null;root=null;syncLaunch=null;}if(!host){try{mount();}catch(e){console.warn("[Scene Controller] UI mount failed",e);host?.remove();host=null;root=null;syncLaunch=null;}}syncLaunch?.();}
+// Mount immediately, then react to chat DOM readiness without waiting for the recovery tick.
+let launchFrame=0;
+function queueLauncher(){if(launchFrame||document.hidden)return;launchFrame=requestAnimationFrame(()=>{launchFrame=0;if(!host||!host.isConnected||path!==location.pathname)refreshLauncher();});}
+const launchReadyObserver=new MutationObserver(()=>{if(!host||!host.isConnected||path!==location.pathname)queueLauncher();});
+launchReadyObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['contenteditable','placeholder','data-placeholder','class','hidden']});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLauncher();});
+refreshLauncher();setInterval(refreshLauncher,500);queueClean();queueNote();
 })();
