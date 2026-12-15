@@ -4,7 +4,7 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.8.42
+// @version 0.8.43
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-end
@@ -313,7 +313,7 @@ function cleanWire(){
 }
 const observer=new MutationObserver(changes=>{queueClean();if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{queueClean();queueNote();});
-const VERSION='0.8.42', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.8.43', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.free.v1';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
@@ -400,7 +400,7 @@ const panelViewport=()=>{if(host!==mounted){vv?.removeEventListener('resize',pan
 const resize=()=>{if(host!==mounted){window.removeEventListener('resize',resize);return;}const next=layoutSize();if(next.width!==layout.width){layout=next;restoreLaunch();}else placePanel();};
 window.addEventListener('resize',resize);vv?.addEventListener('resize',panelViewport);vv?.addEventListener('scroll',panelViewport);
 for(const b of $('modeTabs').children)b.onclick=()=>{$('mode').value=b.dataset.mode;$('mode').onchange();};$('mode').onchange=()=>{if(path!==location.pathname)return;const next=$('mode').value;if(next==='individual'&&!state.individualInitialized){state.individual=rules.map(()=>state.strength);state.individualInitialized=true;}state.mode=next;save();render();};function strengthUI(){for(const b of $('strengthButtons').children)b.setAttribute('aria-pressed',String(b.textContent===state.strength));}for(const b of $('strengthButtons').children)b.onclick=()=>{$('strength').value=b.textContent;$('strength').onchange();};$('strength').onchange=()=>{if(path!==location.pathname)return;state.strength=$('strength').value;save();strengthUI();};for(let i=0;i<3;i++)$('info'+i).onchange=()=>{if(path!==location.pathname)return;const a=readInfoPrefs();a[i]=$('info'+i).checked;const ok=saveInfoPrefs(a);infoScan();if(!ok)say('채팅 정보 설정 저장 실패 · 현재 페이지에만 적용');};$('counterEnabled').onchange=()=>{if(path!==location.pathname)return;state.counter=$('counterEnabled').checked;save();render();};$('enabled').onchange=()=>{if(path!==location.pathname)return;state.enabled=$('enabled').checked;save();render();placePanel();};render();strengthUI();
-// Joahbar 0.1.37 recognizes newly added notification classes.
+// Joahbar 0.1.38 observes newly added notification classes; allow its startup scans to finish.
 const updateMountAt=Date.now();let updateSignalTimer=0,availableVersion='',ackVersion='',signaledVersion='';
 function syncUpdateSignal(version){
  if(availableVersion!==version){clearTimeout(updateSignalTimer);updateSignalTimer=0;availableVersion=version;}
@@ -409,8 +409,9 @@ function syncUpdateSignal(version){
  if(ackVersion===version||signaledVersion===version||updateSignalTimer)return;
  updateSignalTimer=setTimeout(()=>{updateSignalTimer=0;if(host!==mounted||!mounted.isConnected||availableVersion!==version||ackVersion===version)return;if(!panel.hidden){ackVersion=version;return;}signaledVersion=version;for(const c of [...launch.classList])if(c.startsWith('scene-update-'))launch.classList.remove(c);launch.classList.add('scene-update-'+version.replace(/\./g,'-'));},Math.max(0,12000-(Date.now()-updateMountAt)));
 }
-async function checkUpdate(){if(!UPDATE_URL)return;try{const res=await fetch(UPDATE_URL+'?t='+Date.now(),{cache:'no-store',credentials:'omit'});if(!res.ok)throw Error();const code=await res.text();const v=code.match(/^\s*\/\/\s*@version\s+(\d+\.\d+\.\d+)\s*$/m)?.[1];if(!v)throw Error();if(host!==mounted)return;const a=v.split('.').map(Number),b=VERSION.split('.').map(Number);const newer=a.some((n,i)=>n>b[i]&&a.slice(0,i).every((x,j)=>x===b[j]));$('version').textContent='v'+VERSION+(newer?' · 새 버전 출시':' · 최신 버전');$('updateBox').hidden=!newer;$('dot').hidden=!newer;syncUpdateSignal(newer?v:'');$('updateText').textContent='v'+v+' 업데이트';$('updateLink').href=UPDATE_URL;placePanel();}catch{if(host===mounted)$('version').textContent='v'+VERSION+' · 업데이트 확인 실패';}}
-$('version').textContent='v'+VERSION; if(UPDATE_URL){checkUpdate();const timer=setInterval(()=>{if(host!==mounted){clearInterval(timer);return;}checkUpdate();},300000);}
+let updateBusy=false,updateLast=0;
+async function checkUpdate(){if(!UPDATE_URL||updateBusy||host!==mounted||document.hidden||Date.now()-updateLast<5000)return;updateBusy=true;updateLast=Date.now();const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);try{const res=await fetch(UPDATE_URL+'?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:controller.signal});if(!res.ok)throw Error();const code=await res.text();const v=code.match(/^\s*\/\/\s*@version\s+(\d+\.\d+\.\d+)\s*$/m)?.[1];if(!v)throw Error();if(host!==mounted)return;const a=v.split('.').map(Number),b=VERSION.split('.').map(Number);const newer=a.some((n,i)=>n>b[i]&&a.slice(0,i).every((x,j)=>x===b[j]));$('version').textContent='v'+VERSION+(newer?' · 새 버전 출시':' · 최신 버전');$('updateBox').hidden=!newer;$('dot').hidden=!newer;syncUpdateSignal(newer?v:'');$('updateText').textContent='v'+v+' 업데이트';$('updateLink').href=UPDATE_URL;placePanel();}catch{if(host===mounted)$('version').textContent='v'+VERSION+' · 업데이트 확인 실패';}finally{clearTimeout(timeout);updateBusy=false;}}
+$('version').textContent='v'+VERSION; if(UPDATE_URL){checkUpdate();const wake=()=>{if(host!==mounted){document.removeEventListener('visibilitychange',wake);window.removeEventListener('focus',wake);return;}if(!document.hidden)checkUpdate();};document.addEventListener('visibilitychange',wake);window.addEventListener('focus',wake);const timer=setInterval(()=>{if(host!==mounted){clearInterval(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('focus',wake);return;}checkUpdate();},30000);}
 }
 function refreshLauncher(){if(path!==location.pathname){clearTimeout(noteTimer);noteTimer=0;path=location.pathname;state=load();openRuleHelp=-1;lastNote=null;noteFailed=false;queueNote();if(host){host.remove();host=null;root=null;}}if(!isChatScreen()){if(host){host.remove();host=null;root=null;}return;}if(document.hidden)return;if(host&&!host.isConnected){host=null;root=null;syncLaunch=null;}if(!host){try{mount();}catch(e){console.warn("[Scene Controller] UI mount failed",e);host?.remove();host=null;root=null;syncLaunch=null;}}syncLaunch?.();}
 // Mount immediately, then react to chat DOM readiness without waiting for the recovery tick.
