@@ -4,7 +4,7 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.8.76
+// @version 0.8.77
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-start
@@ -336,7 +336,94 @@ async function infoGet(p,signal){const token=infoCookie('access_token');if(!toke
 async function infoFetch(i,r){if(infoJobs[i])return;const c=new AbortController();infoJobs[i]=c;infoDue[i]=Date.now()+60000;const timeout=setTimeout(()=>c.abort(),30000);try{let value;if(i===1){const d=await infoGet('/crack-cash/crackers',c.signal);value=d?.quantity;if(!Number.isSafeInteger(value)||value<0)throw Error('잔액 형식');}else{let cursor='',count=0,done=false;const seen=new Set(),cursors=new Set();for(let page=0;page<300;page++){const d=await infoGet('/crack-gen/v3/chats/'+encodeURIComponent(r)+'/messages?limit=500'+(cursor?'&cursor='+encodeURIComponent(cursor):''),c.signal);if(!Array.isArray(d?.messages)||typeof d.hasNext!=='boolean')throw Error('메시지 형식');for(const m of d.messages){if(!m._id)throw Error('메시지 ID');if(seen.has(m._id))continue;seen.add(m._id);if(m.role==='user')count++;}if(!d.hasNext){done=true;break;}if(!d.nextCursor||cursors.has(d.nextCursor))throw Error('페이지 누락');cursor=d.nextCursor;cursors.add(cursor);}if(!done)throw Error('페이지 한도');value=count;}if(infoJobs[i]===c&&infoRoom()===r){infoValues[i]=value;infoErrors[i]=false;}}catch{if(infoJobs[i]===c){infoErrors[i]=true;}}finally{clearTimeout(timeout);if(infoJobs[i]===c){infoJobs[i]=null;infoPaint();}}}
 function infoPaint(){if(!infoBar)return;for(let i=0;i<2;i++){const p=infoBar.children[i+1];p.hidden=!infoFlags[i+1];const label=(i?'잔여 ':'')+(infoValues[i]===null?'—':infoValues[i].toLocaleString('ko-KR')+(i?'개':'턴'))+(infoErrors[i]?' ⚠':'');p.lastElementChild.textContent=label;p.title=infoErrors[i]?'조회 실패 · 마지막 정상값 (있을 경우) · 눌러 재조회':'눌러 새로고침';}}
 function infoRefresh(delay=1200){for(let i=0;i<2;i++)if(infoFlags[i+1])infoDue[i]=Math.min(infoDue[i],Date.now()+delay);}
-const infoSockets=new WeakSet();function infoObserveSocket(s){if(infoSockets.has(s))return;infoSockets.add(s);s.addEventListener('message',e=>{try{if(typeof e.data!=='string'||!e.data.startsWith('42'))return;const a=JSON.parse(e.data.slice(2));draftConfirmed(a,s);if(a[0]==='characterMessageGenerated'&&a[1]?.result==='success')infoRefresh(1800);}catch{}});}
+// A small non-interactive completion notice; independent of the read-position setting.
+const replyToast77=(()=>{
+ const pending=new WeakMap(),recent=new WeakMap();
+ let node=null,timer=0,layer=null,cursor=0,layerRoom='',lastNotice=0,lastKey='',diagnostic='완료 이벤트 대기',signalAt=0;
+ function notify(source,data){
+  if(document.hidden||!room()||comfort.replyToast===false||!perf77.shouldNotify())return;
+  const id=data?.messageId??data?.message?._id??data?.msg_id??data?.fe_msg_id??data?.message_id??data?.characterMessage?._id??'';
+  const key=id?room()+':'+String(id):'';
+  const now=Date.now();signalAt=now;
+  if((key&&key===lastKey&&now-lastNotice<10000)||(lastNotice&&now-lastNotice<1800)){diagnostic=source+' 감지 · 중복 생략';return;}
+  lastNotice=now;lastKey=key;show();diagnostic=source+' 감지 · 알림 표시';
+ }
+ function sync(){
+  const r=room(),dl=window.dataLayer;
+  if(!r){layer=null;cursor=0;layerRoom='';return;}
+  if(!Array.isArray(dl)){
+   if(!signalAt)diagnostic='완료 이벤트 대기 · 데이터 신호 미감지';
+   return;
+  }
+  if(dl!==layer||r!==layerRoom||dl.length<cursor){
+   layer=dl;layerRoom=r;cursor=dl.length;
+   if(!signalAt)diagnostic='완료 이벤트 연결 · 새 답변 대기';
+   return;
+  }
+  const start=Math.max(cursor,dl.length-40);cursor=dl.length;
+  if(document.hidden)return;
+  for(let i=start;i<cursor;i++){
+   const e=dl[i];if(!e)continue;
+   const tuple=e[0]==='event',name=tuple?e[1]:e.event;
+   if(!['generate_open','generate_start','generate_done'].includes(name))continue;
+   const d=tuple?e[2]:e;
+   if(!d||typeof d!=='object')continue;
+   const id=d.chatId??d.chat_id??d.episode_id;
+   if(id!=null&&String(id)!==r){diagnostic='다른 채팅방 완료 · 제외';continue;}
+   if(/^(error|failure|failed|cancel|cancelled|canceled)$/i.test(String(d.result??d.status??'')))continue;
+   if(name!=='generate_done'){try{perf77.noteLayerStart();}catch{}continue;}
+   notify('크랙 완료 이벤트',d);
+   try{perf77.noteLayerDone();}catch{}
+  }
+ }
+ function clear(){clearTimeout(timer);timer=0;if(node)node.remove();node=null;}
+ function show(){
+  if(!document.body||document.hidden||!room())return;
+  clear();
+  const theme=document.body.getAttribute?.('data-theme')||document.documentElement?.getAttribute?.('data-theme');
+  const dark=theme==='dark'||(theme!=='light'&&(document.documentElement?.classList?.contains('dark')||window.matchMedia?.('(prefers-color-scheme: dark)')?.matches));
+  const bg=dark?'#302938':'#F8F6FA',fg=dark?'#E5D7F4':'#645178',border=dark?'#9F85BD':'#B5A1CC',shadow=dark?'0 4px 16px #00000055':'0 4px 16px #34234726';
+  const el=document.createElement('div');
+  el.id='scene-reply-complete-toast';el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+  el.style.cssText='all:initial;position:fixed;top:calc(env(safe-area-inset-top, 0px) + 68px);left:50%;transform:translateX(-50%);z-index:2147483000;box-sizing:border-box;max-width:calc(100vw - 32px);padding:9px 17px;border:1px solid '+border+';border-radius:999px;background:'+bg+';color:'+fg+';font:600 14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:nowrap;box-shadow:'+shadow+';pointer-events:none;user-select:none;text-align:center;';
+  el.textContent='🎬 다음 장면 도착 💜';
+  document.body.append(el);node=el;timer=setTimeout(clear,2400);
+  try{
+   if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)el.animate?.([
+    {opacity:0,transform:'translate(-50%, 7px)'},
+    {opacity:1,transform:'translate(-50%, 0)',offset:.13},
+    {opacity:1,transform:'translate(-50%, 0)',offset:.86},
+    {opacity:0,transform:'translate(-50%, -4px)'}
+   ],{duration:2400,easing:'ease-in-out',fill:'both'});
+  }catch{}
+ }
+ function sent(data,socket){
+  if(typeof data!=='string'||!data.startsWith('42'))return;
+  const a=JSON.parse(data.slice(data.indexOf('['))),r=String(a[1]?.chatId??'');
+  if(a[0]!=='send'||!r||r!==room())return;
+  clear();pending.set(socket,{room:r,at:Date.now()});recent.delete(socket);
+ }
+ function done(a,socket){
+  if(a[0]!=='characterMessageGenerated')return;
+  const r=room(),p=pending.get(socket),id=a[1]?.chatId??a[1]?.chat?._id;
+  // Explicit room identity is authoritative; otherwise require a matching local send.
+  if(!r||(id!=null?String(id)!==r:!p||p.room!==r||Date.now()-p.at>600000)){
+   if(p&&id!=null&&String(id)===p.room)pending.delete(socket);
+   return;
+  }
+  if(p?.room===r)pending.delete(socket);
+  if(a[1]?.result!=='success'||document.hidden)return;
+  const msg=a[1]?.messageId??a[1]?.characterMessage?._id??null,prev=recent.get(socket),now=Date.now();
+  if(prev?.room===r&&(msg!=null&&prev.msg===String(msg)||now-prev.at<1200))return;
+  recent.set(socket,{room:r,msg:msg==null?null:String(msg),at:now});notify('소켓 완료 이벤트',a[1]);
+ }
+ window.addEventListener('pagehide',clear);
+ window.addEventListener('popstate',clear);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+ return {sent,done,sync,clear};
+})();
+
+const infoSockets=new WeakSet();function infoObserveSocket(s){if(infoSockets.has(s))return;infoSockets.add(s);s.addEventListener('message',e=>{try{if(typeof e.data!=='string'||!e.data.startsWith('42'))return;const a=JSON.parse(e.data.slice(2));try{replyToast77.done(a,s);}catch{}try{perf77.noteDone(a,s);}catch{}draftConfirmed(a,s);if(a[0]==='characterMessageGenerated'&&a[1]?.result==='success')infoRefresh(1800);}catch{}});}
 function infoScan(){const r=infoRoom(),flags=readInfoPrefs();const e=r&&!document.hidden&&!document.getElementById('csm-bar')&&flags.some(Boolean)?composer():null;const ctx=e?r:'';if(ctx!==infoContext){infoReset();infoContext=ctx;}infoFlags=flags;if(!e){if(infoBar)infoReset();return;}const shell=e.closest('form')||e.closest('div.flex.flex-col.rounded-lg.border,div.rounded-lg.border.bg-background')||e.parentElement;if(!shell)return;if(!infoBar||infoBar.parentElement!==shell){infoRestore();infoBar?.remove();infoBar=document.createElement('div');infoBar.id='scene-info-bar';infoBar.innerHTML='<button type="button" aria-label="채팅 모델 선택"></button><button type="button">'+infoClock+'<span></span></button><button type="button">'+infoBear+'<span></span></button>';shell.prepend(infoBar);infoBar.children[0].onclick=()=>infoModel?.click();for(let i=0;i<2;i++)infoBar.children[i+1].onclick=()=>{infoDue[i]=0;infoScan();};}const proxy=infoBar.children[0];const b=flags[0]?[...document.querySelectorAll('main button[aria-haspopup="dialog"],main button[aria-haspopup="menu"]')].find(x=>x.getClientRects().length&&!x.closest('[data-message-group-id],[role="dialog"],#scene-info-bar')&&x.querySelector('img[src*="/model-icon/"],img[srcset*="/model-icon/"]')):null;if(!b){infoRestore();proxy.hidden=true;}else{if(infoModel!==b){infoRestore();infoModel=b;}const img=b.querySelector('img[src*="/model-icon/"],img[srcset*="/model-icon/"]');const score=[...b.querySelectorAll('span,div,p')].filter(x=>!x.children.length&&/^\d{1,3}$/.test(x.textContent.trim())).pop();const color=score?getComputedStyle(score).color:'';const sig=img.src+'|'+img.srcset+'|'+score?.textContent+'|'+color;if(sig!==infoSig){infoSig=sig;const copy=img.cloneNode(false);copy.removeAttribute('class');copy.removeAttribute('style');proxy.replaceChildren(copy);if(score){const s=document.createElement('span');s.textContent=score.textContent.trim();s.style.color=color;proxy.append(s);}}proxy.hidden=false;b.setAttribute('data-scene-info-native','');}const groups=document.querySelectorAll('main [data-message-group-id]');const sig=groups.length+':'+(groups[groups.length-1]?.getAttribute('data-message-group-id')||'');if(sig!==infoGroup){infoGroup=sig;infoRefresh();}for(let i=0;i<2;i++){if(!flags[i+1]){infoCancel(i);infoValues[i]=null;infoErrors[i]=false;infoDue[i]=0;}else if(Date.now()>=infoDue[i])void infoFetch(i,r);}infoPaint();}
 const infoStyle=document.createElement('style');infoStyle.textContent='#scene-info-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;padding:5px 10px 2px;font:600 12px/18px system-ui;color:inherit}#scene-info-bar button{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:inherit;padding:0;font:inherit;font-weight:600;opacity:1;cursor:pointer}#scene-info-bar button[hidden]{display:none!important}#scene-info-bar img{width:17px;height:17px;object-fit:contain}button[data-scene-info-native]{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;padding:0!important}';document.head.append(infoStyle);
 setInterval(()=>{try{infoScan();}catch{infoRestore();}},750);for(const ev of ['focus','pageshow','online'])window.addEventListener(ev,()=>infoRefresh(300));document.addEventListener('visibilitychange',()=>{if(!document.hidden)infoRefresh(300);});
@@ -344,7 +431,7 @@ setInterval(()=>{try{infoScan();}catch{infoRestore();}},750);for(const ev of ['f
 // Independent, opt-in composer conveniences. Never replace the native send flow.
 const comfortKey='crack.scene.comfort.v1';
 function comfortPrefs(){try{return {...{expand:false,fold:false,draft:false},...JSON.parse(localStorage.getItem(comfortKey)||'{}')};}catch{return {expand:false,fold:false,draft:false};}}
-let comfort=comfortPrefs();delete comfort.height;delete comfort.overlap;let ce=null, cr='', expanded=false, composing=false, restoring=false, readingUntil=0, comfortScroll=null, comfortShell=null;
+let comfort=comfortPrefs();comfort.keepReading=true;comfort.renderLite=true;comfort.replyToast=comfort.replyToast!==false;delete comfort.height;delete comfort.overlap;let ce=null, cr='', expanded=false, composing=false, restoring=false, readingUntil=0, comfortScroll=null, comfortShell=null;
 const draftKey=r=>'crack.scene.draft.v1:'+r;
 function draftRead(r){try{return JSON.parse(localStorage.getItem(draftKey(r))||'null');}catch{return null;}}
 function draftWrite(r,t){if(!r||!comfort.draft)return;try{if(t)localStorage.setItem(draftKey(r),JSON.stringify({text:t,at:Date.now()}));else localStorage.removeItem(draftKey(r));}catch{say('임시저장 실패 · 브라우저 저장 공간 확인');}}
@@ -358,8 +445,43 @@ function draftPendingRead(r){try{return JSON.parse(localStorage.getItem(draftPen
 function draftPendingClear(r){try{localStorage.removeItem(draftPendingKey(r));}catch{}}
 function draftReconcile(r,d,p){if(draftChecks.has(r))return;const c=new AbortController();draftChecks.set(r,c);const timer=setTimeout(()=>c.abort(),10000);(async()=>{try{const data=await infoGet('/crack-gen/v3/chats/'+encodeURIComponent(r)+'/messages?limit=20',c.signal);if(!Array.isArray(data?.messages))return;const found=data.messages.some(m=>{if(m.role!=='user')return false;const raw=m.content??m.message??m.text;const stamp=typeof m.createdAt==='number'?(m.createdAt<1e12?m.createdAt*1000:m.createdAt):Date.parse(m.createdAt);return typeof raw==='string'&&Number.isFinite(stamp)&&stamp>=p.at-2000&&(draftNorm(raw)===draftNorm(p.text)||raw.startsWith(p.text+'\n\n[ ](# "'+SCENE_MARK));});const now=draftRead(r),pending=draftPendingRead(r);if(!pending||pending.at!==p.at||now?.at!==d.at||now?.text!==d.text)return;if(found){localStorage.removeItem(draftKey(r));draftPendingClear(r);}else if(Date.now()-p.at>30000){draftPendingClear(r);}}catch{}finally{clearTimeout(timer);draftChecks.delete(r);if(room()===r&&cr===r&&!draftPendingRead(r))draftRestore();}})();}
 function draftRestore(){clearDeletedEditor();if(!ce||!comfort.draft||room()!==cr||counterText(ce) )return;const d=draftRead(cr);if(!d?.text)return;const pending=draftPendingRead(cr);if(pending&&draftNorm(pending.text)===draftNorm(d.text)){draftReconcile(cr,d,pending);return;}restoring=true;try{if(ce.editor?.commands?.setContent){const content={type:'doc',content:d.text.split('\n').map(t=>({type:'paragraph',...(t?{content:[{type:'text',text:t}]}:{})}))};ce.editor.commands.setContent(content,true);}else if(ce.tagName==='TEXTAREA'){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ce,d.text);ce.dispatchEvent(new Event('input',{bubbles:true}));}else{const sel=getSelection();const range=document.createRange();range.selectNodeContents(ce);sel.removeAllRanges();sel.addRange(range);if(!document.execCommand('insertText',false,d.text))return;}}catch{}finally{restoring=false;}}
-function draftSent(data,socket){if(!comfort.draft||typeof data!=='string'||!data.startsWith('42'))return;try{const a=JSON.parse(data.slice(data.indexOf('['))),p=a[1],r=String(p?.chatId??'');if(a[0]!=='send'||!r||typeof p.message!=='string'||!p.message.trim())return;const d=draftRead(r),sent=p.message,at=Date.now();const matches=d&&draftNorm(d.text)===draftNorm(sent);const backup=matches?d.text:sent;const record={room:r,text:backup,socket,at};localStorage.setItem(draftPendingKey(r),JSON.stringify({text:backup,at}));pendingDrafts.set(r,record);if(matches)localStorage.removeItem(draftKey(r));}catch{}}
-function draftConfirmed(a,socket){if(a[0]!=='characterMessageGenerated')return;const id=a[1]?.chatId??a[1]?.chat?._id;const matches=[...pendingDrafts.values()].filter(p=>p.socket===socket&&(id==null||String(id)===p.room));if(matches.length!==1)return;const p=matches[0],result=a[1]?.result;if(!['success','failure','error'].includes(result))return;if(result!=='success'&&!draftRead(p.room)&&draftPendingRead(p.room)?.at===p.at)draftWrite(p.room,p.text);pendingDrafts.delete(p.room);draftPendingClear(p.room);if(result!=='success'&&room()===p.room)draftRestore();}
+// Keep a sent draft separate from a new draft typed while the response is generating.
+function draftComparable(t){return draftNorm(t).normalize('NFC').replace(/[\u200B\uFEFF]/g,'').replace(/\s+/g,' ').trim();}
+function draftSame(a,b){return draftComparable(a)===draftComparable(b);}
+function draftSnapshotSame(a,b){return !!a&&!!b&&a.at===b.at&&a.text===b.text;}
+function draftSent(data,socket){
+ if(!comfort.draft||typeof data!=='string'||!data.startsWith('42'))return;
+ try{
+  const a=JSON.parse(data.slice(data.indexOf('['))),p=a[1],r=String(p?.chatId??'');
+  if(a[0]!=='send'||!r||typeof p.message!=='string'||!p.message.trim())return;
+  const d=draftRead(r),sent=p.message,at=Date.now(),live=r===room()&&r===cr&&ce?.isConnected?counterText(ce):'';
+  // A distinct live draft can belong to a direct suggestion send. Never discard it.
+  const unrelated=!!d&&!!live.trim()&&draftSame(live,d.text)&&!draftSame(live,sent)&&!draftComparable(sent).startsWith(draftComparable(live));
+  const consumed=d&&!unrelated&&(draftSame(d.text,sent)||(r===room()&&d.at<=at));
+  const backup=sent;
+  const record={room:r,text:backup,socket,at,consumed:consumed?d:null};
+  localStorage.setItem(draftPendingKey(r),JSON.stringify({text:backup,at}));
+  pendingDrafts.set(r,record);
+  if(consumed&&draftSnapshotSame(draftRead(r),d))localStorage.removeItem(draftKey(r));
+ }catch{}
+}
+function draftConfirmed(a,socket){
+ if(a[0]!=='characterMessageGenerated')return;
+ const id=a[1]?.chatId??a[1]?.chat?._id;
+ const matches=[...pendingDrafts.values()].filter(p=>p.socket===socket&&(id==null||String(id)===p.room));
+ if(matches.length!==1)return;
+ const p=matches[0],result=a[1]?.result;
+ if(!['success','failure','error'].includes(result))return;
+ const current=draftRead(p.room),pending=draftPendingRead(p.room);
+ if(result==='success'){
+  // Only remove the exact pre-send snapshot if it survived. Never remove a newer edit.
+  if(p.consumed&&draftSnapshotSame(current,p.consumed))try{localStorage.removeItem(draftKey(p.room));}catch{}
+ }else if(!current&&pending?.at===p.at){draftWrite(p.room,p.text);}
+ pendingDrafts.delete(p.room);
+ if(pending?.at===p.at)draftPendingClear(p.room);
+ if(result!=='success'&&room()===p.room)draftRestore();
+}
+
 
 function comfortLayout(){if(!ce)return;const shell=ce.closest('form')||ce.closest('div.flex.flex-col.rounded-lg.border,div.rounded-lg.border.bg-background')||ce.parentElement;const active=comfort.expand&&expanded&&!foldedShell;const parents=new Set();if(active){for(let n=ce.parentElement;n&&n!==document.body&&n!==document.documentElement;n=n.parentElement){parents.add(n);if(n===shell)break;}}for(const n of document.querySelectorAll('[data-scene-comfort-parent]'))if(!parents.has(n))n.removeAttribute('data-scene-comfort-parent');for(const n of parents)n.setAttribute('data-scene-comfort-parent','');if(active){const limit=Math.max(48,Math.floor((window.visualViewport?.height||innerHeight)*.42));ce.setAttribute('data-scene-comfort','expanded');ce.style.setProperty('--scene-comfort-height',Math.min(100,limit)+'px');}else{ce.removeAttribute('data-scene-comfort');ce.style.removeProperty('--scene-comfort-height');}comfortOverlap();}
 let foldedShell=null, foldButton=null, foldScroll=null, manualFold=false, foldedBackdrops=[], foldIntentRoom=null;
@@ -399,14 +521,14 @@ function comfortCollapse(){expanded=false;comfortLayout();}
 let draftDeleteIntent=null;
 const draftDeletedKey=r=>'crack.scene.draft.deleted.v1:'+r;
 function draftDeletedRead(r){try{return JSON.parse(localStorage.getItem(draftDeletedKey(r))||'null');}catch{return null;}}
-function commitUserDraft(r,t){if(!comfort.draft)return;confirmedDrafts.delete(r);draftPendingClear(r);try{if(t)localStorage.removeItem(draftDeletedKey(r));else{const old=draftRead(r);if(old?.text)localStorage.setItem(draftDeletedKey(r),JSON.stringify({text:old.text}));}}catch{}draftWrite(r,t);}
+function commitUserDraft(r,t){if(!comfort.draft)return;confirmedDrafts.delete(r);try{if(t)localStorage.removeItem(draftDeletedKey(r));else{const old=draftRead(r);if(old?.text)localStorage.setItem(draftDeletedKey(r),JSON.stringify({text:old.text}));}}catch{}draftWrite(r,t);}
 function clearDeletedEditor(){if(!ce||!comfort.draft||room()!==cr||composing||restoring||draftRead(cr))return false;const d=draftDeletedRead(cr);if(!d?.text||draftNorm(counterText(ce))!==draftNorm(d.text))return false;restoring=true;try{if(ce.editor?.commands?.setContent)ce.editor.commands.setContent('',true);else if(ce.tagName==='TEXTAREA'){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ce,'');ce.dispatchEvent(new Event('input',{bubbles:true}));}else{const sel=getSelection(),range=document.createRange();range.selectNodeContents(ce);sel.removeAllRanges();sel.addRange(range);document.execCommand('delete',false,null);}return !counterText(ce).trim();}catch{return false;}finally{restoring=false;}}
 function comfortBeforeInput(event){if(!event.isTrusted||!ce||room()!==cr||restoring)return;draftDeleteIntent=null;if(!/^delete/.test(event.inputType||''))return;const el=ce,r=cr;const intent={element:el,room:r,at:Date.now()};draftDeleteIntent=intent;queueMicrotask(()=>{if(draftDeleteIntent!==intent||ce!==el||cr!==r||room()!==r||restoring||composing)return;const t=counterText(el);if(!t.trim()){commitUserDraft(r,'');draftDeleteIntent=null;}});}
 function comfortInput(event){if(restoring||!ce||room()!==cr)return;const t=counterText(ce),intent=draftDeleteIntent;const deleting=intent?.element===ce&&intent.room===cr&&Date.now()-intent.at<1000;if(!composing&&(event?.isTrusted===true||deleting)){commitUserDraft(cr,t.trim()?t:'');}draftDeleteIntent=null;if(Date.now()>readingUntil){expanded=true;comfortLayout();}}
 
 
 
-function comfortFocus(){draftRestore();readingUntil=0;expanded=true;comfortLayout();}
+function comfortFocus(){readingUntil=0;expanded=true;comfortLayout();}
 function comfortBlur(){comfortCollapse();draftSave();}
 function comfortStart(){composing=true;}
 function comfortEnd(event){composing=false;comfortInput(event);}
@@ -429,6 +551,149 @@ document.addEventListener('scroll',e=>{if(!comfort.fold||!ce||composing||foldedS
 document.addEventListener('pointerdown',e=>{if(ce&&e.composedPath().includes(ce)){comfortFocus();return;}if(ce&&!e.composedPath().includes(ce)&&!e.composedPath().includes(host)&&!composing)comfortCollapse();},true);
 let comfortVH=window.visualViewport?.height||innerHeight;window.visualViewport?.addEventListener('resize',()=>{const h=window.visualViewport.height;if(h-comfortVH>100&&!composing)comfortCollapse();comfortVH=h;comfortLayout();});
 for(const ev of ['pagehide','blur'])window.addEventListener(ev,()=>draftSave());document.addEventListener('pointerdown',()=>draftSave(),true);document.addEventListener('visibilitychange',()=>{if(document.hidden)draftSave();else comfortScan();});setInterval(()=>{try{comfortScan();checkFoldButton();}catch{}},500);
+// Experimental, opt-in performance controls. No network or pagination changes.
+const perf77=(()=>{
+ let sc=null,list=null,roomId='',state=null,restore=null,style=null,observer=null,started=0,freeUntil=0,reading=false,gestureUntil=0,marked=new Set(),watched=new Set(),frame=0,signature='',generation=null,snapshot=null,settleTimer=0,restoreTimer=0,completeUntil=0,gestureAt=0,touching=false,restored=0,lastResult='',noticeReading=false;
+ const attr='data-scene-render-lite';
+ const bottom=()=>sc?Math.max(0,sc.scrollHeight-sc.clientHeight-sc.scrollTop):0;
+ function find(){
+  const g=document.querySelector('[data-message-group-id]');if(!g||!g.parentElement)return null;
+  const l=g.parentElement;if(l.closest('[role=dialog]'))return null;
+  for(let n=l.parentElement;n&&n!==document.body;n=n.parentElement){
+   if(/auto|scroll/.test(getComputedStyle(n).overflowY)&&n.clientHeight>40&&n.scrollHeight>n.clientHeight+20){
+    if(getComputedStyle(n).flexDirection==='column-reverse')return null;
+    return {sc:n,list:l};
+   }
+  }return null;
+ }
+ function cancelRestore(){
+  clearTimeout(settleTimer);clearTimeout(restoreTimer);
+  settleTimer=restoreTimer=0;completeUntil=0;snapshot=null;reading=false;noticeReading=false;
+ }
+ function releaseReading(){cancelRestore();generation=null;touching=false;gestureAt=gestureUntil=0;}
+ function readActive(){return comfort.keepReading&&sc?.isConnected&&room()===roomId&&!document.hidden;}
+ function remember(){
+  settleTimer=0;
+  if(!readActive()||!generation||Date.now()<freeUntil||bottom()<140){snapshot=null;return;}
+  const r=sc.getBoundingClientRect(),x=(r.left+r.right)/2;
+  for(const y of [r.top+Math.min(55,r.height/4),r.top+r.height/2,r.bottom-45]){
+   const node=document.elementFromPoint(x,y)?.closest('[data-message-group-id]');
+   if(!node||!sc.contains(node)||!node.isConnected)continue;
+   const rect=node.getBoundingClientRect();
+   if(rect.bottom<=r.top||rect.top>=r.bottom)continue;
+   snapshot={node,y:rect.top-r.top,top:sc.scrollTop,room:roomId};reading=true;return;
+  }
+  snapshot=null;
+ }
+ function queueRemember(){clearTimeout(settleTimer);settleTimer=setTimeout(remember,100);}
+ const gesture=e=>{
+  if(!e.isTrusted||!readActive()||!sc.contains(e.target))return;
+  // A fresh deliberate gesture always cancels a pending restore.
+  clearTimeout(restoreTimer);restoreTimer=0;completeUntil=0;
+  gestureAt=Date.now();gestureUntil=gestureAt+1200;
+  if(e.type==='touchstart')touching=true;
+  if(e.type==='touchend'||e.type==='touchcancel'){touching=false;gestureUntil=Date.now()+1500;}
+ };
+ function tryRestore(){
+  restoreTimer=0;
+  if(!readActive()||!completeUntil||Date.now()>completeUntil||touching||!snapshot||snapshot.room!==roomId)return;
+  if(bottom()>100)return; // Do not change ordinary layout shifts or pagination.
+  const snap=snapshot;
+  if(!snap.node.isConnected||!sc.contains(snap.node))return;
+  const delta=snap.node.getBoundingClientRect().top-sc.getBoundingClientRect().top-snap.y;
+  if(!Number.isFinite(delta)||delta>=-Math.max(180,sc.clientHeight/2))return;
+  // One correction only; avoid fighting site animations or touch inertia.
+  completeUntil=0;snapshot=null;reading=false;
+  sc.scrollTop=Math.max(0,sc.scrollTop+delta);restored++;lastResult='자동 이동 복원 '+restored+'회';
+ }
+ const scroll=()=>{
+  if(!readActive())return;
+  if(completeUntil){
+   clearTimeout(restoreTimer);restoreTimer=0;if(bottom()<=100)restoreTimer=setTimeout(tryRestore,120);
+   return;
+  }
+  if(!generation)return;
+  if(touching||Date.now()<gestureUntil){
+   noticeReading=bottom()>140;
+   if(bottom()<65){clearTimeout(settleTimer);settleTimer=0;snapshot=null;reading=false;}
+   else queueRemember();
+  }
+ };
+ function noteSend(data,socket){
+  if(!comfort.keepReading||typeof data!=='string'||!data.startsWith('42'))return;
+  const a=JSON.parse(data.slice(data.indexOf('['))),p=a[1];
+  if(a[0]!=='send'||String(p?.chatId??'')!==room())return;
+  cancelRestore();generation={socket,room:room(),at:Date.now()};freeUntil=Date.now()+300;lastResult='답변 생성 감지';
+ }
+ function noteLayerStart(){
+  if(!comfort.keepReading||!room()||document.hidden)return;
+  sync();
+  if(generation&&generation.room===room()&&Date.now()-generation.at<600000)return;
+  cancelRestore();generation={socket:null,room:room(),at:Date.now()};freeUntil=Date.now()+300;lastResult='답변 생성 감지';
+ }
+ function shouldNotify(){return !!(readActive()&&generation&&generation.room===roomId&&Date.now()-generation.at<600000&&noticeReading);}
+ function noteLayerDone(){
+  if(generation&&generation.room===room())noteDone(['characterMessageGenerated',{chatId:room(),result:'success'}],generation.socket);
+ }
+ function noteDone(a,socket){
+  if(a[0]!=='characterMessageGenerated'||!generation||generation.socket!==socket)return;
+  const id=a[1]?.chatId??a[1]?.chat?._id;
+  if((id!=null&&String(id)!==generation.room)||room()!==generation.room)return;
+  const young=Date.now()-generation.at<600000;generation=null;
+  clearTimeout(settleTimer);settleTimer=0;
+  if(!readActive()||!young||a[1]?.result!=='success'||touching||Date.now()-gestureAt<1000||!snapshot){cancelRestore();lastResult='답변 완료 · 유지 대상 없음';return;}
+  completeUntil=Date.now()+1800;lastResult='답변 완료 · 위치 확인';
+  restoreTimer=setTimeout(tryRestore,120);
+ }
+ const allow=e=>{
+  if(!e.isTrusted||!sc)return;const t=e.target;
+  if(e.type==='keydown'){
+   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&t?.closest?.('.__chat_input_textarea')){cancelRestore();freeUntil=Date.now()+3500;}
+   else if(/^(PageUp|PageDown|Home|End|ArrowUp|ArrowDown)$/.test(e.key)&&!t?.closest?.('input,textarea,[contenteditable=true]')){gesture(e);}
+  }else{
+   const b=t?.closest?.('button,[role=button],a');if(!b||b.closest('[data-message-group-id],[role=dialog]'))return;
+   const label=(b.getAttribute('aria-label')||'')+' '+(b.getAttribute('title')||'');
+   if(/메시지 보내기|맨 아래|최신|하단|scroll.*bottom|send/i.test(label)||sc.contains(b)||b.querySelector('svg path[d^="M20.09 8.3 12 16.4"]')){cancelRestore();freeUntil=Date.now()+3500;}
+  }
+ };
+ function unmark(g){g.removeAttribute(attr);g.style.removeProperty('--scene-render-height');marked.delete(g);}
+ function stopRender(){observer?.disconnect();observer=null;for(const g of [...marked])unmark(g);watched.clear();style?.remove();style=null;signature='';}
+ function render(){
+  if(!comfort.renderLite||!sc||!list||Date.now()-started<2500||!window.IntersectionObserver||!window.CSS?.supports('content-visibility','auto')||!CSS.supports('contain-intrinsic-size','auto 100px')){if(observer)stopRender();return;}
+  if(!observer){
+   style=document.createElement('style');style.textContent='[data-scene-render-lite]:not(:focus-within):not(:hover){content-visibility:auto;contain-intrinsic-block-size:auto var(--scene-render-height)}@media print{[data-scene-render-lite]{content-visibility:visible!important;contain-intrinsic-block-size:none!important}}';document.head.append(style);
+   observer=new IntersectionObserver(entries=>{
+    if(!comfort.renderLite||room()!==roomId||document.hidden)return;
+    for(const e of entries){const g=e.target;if(!watched.has(g)||!g.isConnected)continue;
+     if(e.isIntersecting){if(marked.has(g))unmark(g);continue;}
+     if(marked.has(g)||g.querySelector('textarea,[contenteditable=true]'))continue;
+     const h=e.boundingClientRect.height,cs=getComputedStyle(g),contentH=h-parseFloat(cs.paddingTop||0)-parseFloat(cs.paddingBottom||0)-parseFloat(cs.borderTopWidth||0)-parseFloat(cs.borderBottomWidth||0);
+     if(!Number.isFinite(contentH)||contentH<20)continue;
+     g.style.setProperty('--scene-render-height',Math.round(contentH)+'px');g.setAttribute(attr,'');marked.add(g);
+    }
+   },{root:sc,rootMargin:'1200px 0px',threshold:0});
+  }
+  const groups=[...list.children].filter(g=>g.matches('[data-message-group-id]'));
+  if(groups.length<35){for(const g of [...marked])unmark(g);for(const g of watched)observer.unobserve(g);watched.clear();return;}
+  // Exclude both ends so new streaming and pagination boundaries stay native.
+  const next=new Set(groups.slice(3,-6));
+  for(const g of [...watched])if(!next.has(g)){observer.unobserve(g);watched.delete(g);if(marked.has(g))unmark(g);}
+  for(const g of next)if(!watched.has(g)){watched.add(g);observer.observe(g);}
+ }
+ function reset(){releaseReading();stopRender();if(sc){sc.removeEventListener('scroll',scroll);for(const e of ['wheel','touchstart','touchmove','touchend','touchcancel','pointerdown'])sc.removeEventListener(e,gesture);}sc=list=null;roomId='';}
+ function sync(){
+  const r=room();if(!r||(!comfort.keepReading&&!comfort.renderLite)||document.hidden){if(sc)reset();return;}
+  if(r!==roomId||!sc?.isConnected||!list?.isConnected){reset();const found=find();if(!found)return;sc=found.sc;list=found.list;roomId=r;started=Date.now();freeUntil=started+3000;sc.addEventListener('scroll',scroll,{passive:true});for(const e of ['wheel','touchstart','touchmove','touchend','touchcancel','pointerdown'])sc.addEventListener(e,gesture,{passive:true});}
+  if(!comfort.keepReading&&(generation||completeUntil||snapshot))releaseReading();if(completeUntil&&Date.now()>completeUntil){cancelRestore();}
+  if(comfort.renderLite)render();else if(observer)stopRender();
+ }
+ for(const e of ['click','keydown'])document.addEventListener(e,allow,true);
+ window.addEventListener('pagehide',reset);
+ document.addEventListener('visibilitychange',()=>{try{sync();}catch{reset();}});
+ return {noteSend,noteDone,noteLayerStart,noteLayerDone,shouldNotify,sync:()=>{try{sync();}catch{reset();}},status(){return comfort.keepReading?(sc?'스크롤 연결됨 · '+(lastResult||'답변 감지 대기'):'스크롤 영역 탐색 중'):'읽던 위치 유지 OFF';},renderStatus(){return comfort.renderLite?(observer?'최적화 적용 · '+marked.size+'개 메시지':'최적화 대기 또는 미지원'):'최적화 OFF';}};
+})();
+
+setInterval(()=>{perf77.sync();try{replyToast77.sync();}catch{}},700);
 function historyUI(onLayout){
  const toggle=$('comfort-historyMore'),pick=$('historyPick'),size=$('historyLimit'),status=$('historyStatus');
  let changed=false;
@@ -440,19 +705,19 @@ function historyUI(onLayout){
  size.onchange=()=>{comfort.historyLimit=Number(size.value);saveHistory();};
  paint();
 }
-function comfortUI(onLayout){historyUI(onLayout);const guard=$('comfort-replyProtect');guard.checked=!!comfort.replyProtect;guard.onchange=()=>{comfort.replyProtect=guard.checked;try{localStorage.setItem(comfortKey,JSON.stringify(comfort));}catch{say('편의 설정 저장 실패');}};const pick=$('foldPickOptions'),toggle=$('foldPickToggle');function refreshPick(){for(const b of pick.children){const selected=b.dataset.value===foldStyle();b.setAttribute('aria-pressed',String(selected));if(selected){$('foldPickName').textContent=b.querySelector('b').textContent;$('foldPickDesc').textContent=b.querySelector('small').textContent;}}}function openPick(open){pick.hidden=!open;toggle.setAttribute('aria-expanded',String(open));placePanel();}refreshPick();toggle.onclick=()=>openPick(pick.hidden);for(const b of pick.children)b.onclick=()=>{comfort.foldStyle=b.dataset.value;try{localStorage.setItem(comfortKey,JSON.stringify(comfort));}catch{say('편의 설정 저장 실패');}paintFoldButton();refreshPick();openPick(false);requestAnimationFrame(checkFoldButton);};for(const k of ['expand','fold','draft']){$('comfort-'+k).checked=!!comfort[k];$('comfort-'+k).onchange=()=>{comfort[k]=$('comfort-'+k).checked;try{localStorage.setItem(comfortKey,JSON.stringify(comfort));}catch{say('편의 설정 저장 실패');}comfortScan();if(k==='draft'&&comfort.draft){draftRestore();if(ce&&cr&&room()===cr&&!draftRead(cr)&&counterText(ce))draftWrite(cr,counterText(ce));}};}}
+function comfortUI(onLayout){historyUI(onLayout);const toastToggle=$('comfort-replyToast');toastToggle.checked=comfort.replyToast!==false;toastToggle.onchange=()=>{comfort.replyToast=toastToggle.checked;if(!comfort.replyToast)replyToast77.clear();try{localStorage.setItem(comfortKey,JSON.stringify(comfort));}catch{say('편의 설정 저장 실패');}};const guard=$('comfort-replyProtect');guard.checked=!!comfort.replyProtect;guard.onchange=()=>{comfort.replyProtect=guard.checked;try{localStorage.setItem(comfortKey,JSON.stringify(comfort));}catch{say('편의 설정 저장 실패');}};const pick=$('foldPickOptions'),toggle=$('foldPickToggle');function refreshPick(){for(const b of pick.children){const selected=b.dataset.value===foldStyle();b.setAttribute('aria-pressed',String(selected));if(selected){$('foldPickName').textContent=b.querySelector('b').textContent;$('foldPickDesc').textContent=b.querySelector('small').textContent;}}}function openPick(open){pick.hidden=!open;toggle.setAttribute('aria-expanded',String(open));placePanel();}refreshPick();toggle.onclick=()=>openPick(pick.hidden);for(const b of pick.children)b.onclick=()=>{comfort.foldStyle=b.dataset.value;try{localStorage.setItem(comfortKey,JSON.stringify(comfort));}catch{say('편의 설정 저장 실패');}paintFoldButton();refreshPick();openPick(false);requestAnimationFrame(checkFoldButton);};for(const k of ['expand','fold','draft']){$('comfort-'+k).checked=!!comfort[k];$('comfort-'+k).onchange=()=>{comfort[k]=$('comfort-'+k).checked;try{localStorage.setItem(comfortKey,JSON.stringify(comfort));}catch{say('편의 설정 저장 실패');}comfortScan();if(k==='draft'&&comfort.draft){draftRestore();if(ce&&cr&&room()===cr&&!draftRead(cr)&&counterText(ce))draftWrite(cr,counterText(ce));}};}}
 
 const nativeSend=WebSocket.prototype.send;
 WebSocket.prototype.send=function(data){
  try{infoObserveSocket(this);}catch{}
- const sendOriginal=()=>{const sent=nativeSend.apply(this,arguments);try{draftSent(data,this);}catch{}return sent;};
+ const sendOriginal=()=>{const sent=nativeSend.apply(this,arguments);try{replyToast77.sent(data,this);}catch{}try{perf77.noteSend(data,this);}catch{}try{draftSent(data,this);}catch{}return sent;};
  let result;
  try{result=sceneWire(data,room(),load());}catch(_){say('지침 처리 오류 · 원문 전송');}
  if(result?.skip){say('지침 생략 · 길이 제한');return sendOriginal();}
  if(!result)return sendOriginal();
  const sent=nativeSend.call(this,result.data);
- try{draftSent(data,this);}catch{}
- try{remember(result.record);}catch(_){say('전송 기록 저장 실패 · 현재 페이지에서만 유지');return sent;}
+ try{replyToast77.sent(data,this);}catch{}try{perf77.noteSend(data,this);}catch{}try{draftSent(data,this);}catch{}
+ try{remember(result.record);}catch(_){say('전송 기록 저장 실패 · 현재 페이지에서만 유지');queueClean();return sent;}queueClean();
  say(result.tier===2?'초압축 지침 전송 시도':result.short?'압축 지침 전송 시도':'지침 전송 시도');return sent;
 };
 window.addEventListener('copy',e=>{const sel=window.getSelection();if(!sel||!e.clipboardData)return;const text=sel.toString();let out=text;for(const r of records()){out=out.split(r.full).join(r.original);if(out.includes(r.original+'\n\n'+r.suffix))out=out.split(r.original+'\n\n'+r.suffix).join(r.original);}if(out!==text){e.clipboardData.setData('text/plain',out);e.preventDefault();}},true);
@@ -475,9 +740,76 @@ function cleanWire(){
  }
  }
 }
-const observer=new MutationObserver(changes=>{queueClean();if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-document.addEventListener('visibilitychange',()=>{queueClean();queueNote();});
-const VERSION='0.8.76', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+// Only run the existing cleaners when a message may actually have changed.
+const cleanMessageSelector='[data-message-group-id],.wrtn-markdown,'+sceneUser;
+const cleanIgnoredSelector='[contenteditable],textarea,input,select,[role=dialog],#scene-count,#scene-controller-host,.scene-write-pill';
+function cleanElement(node){return node?.nodeType===1?node:node?.parentElement||null;}
+function cleanIgnored(el){return !!el?.closest(cleanIgnoredSelector);}
+function cleanMessageChanged(m){
+ const target=cleanElement(m.target);
+ if(!target||cleanIgnored(target))return false;
+ if(target.closest(cleanMessageSelector))return true;
+ if(m.type!=='childList')return false;
+ for(const n of m.addedNodes){
+  const el=cleanElement(n);
+  if(!el||cleanIgnored(el))continue;
+  if(el.matches(cleanMessageSelector)||el.querySelector(cleanMessageSelector))return true;
+ }
+ return false;
+}
+
+// Compatibility safety net for message markup not recognized by the narrow selector.
+// Keep all old cleaners intact. Never scan the full document repeatedly while typing.
+let cleanLastInput=0,cleanFallbackAt=0,cleanFallbackTimer=0,cleanFallbackDirty=false;
+function cleanTyping(e){
+ const el=cleanElement(e.target);
+ if(el?.closest('.__chat_input_textarea,textarea,[contenteditable=true]')&&!el.closest('[data-message-group-id],[role=dialog]'))cleanLastInput=Date.now();
+}
+document.addEventListener('beforeinput',cleanTyping,true);
+document.addEventListener('input',cleanTyping,true);
+function cleanPossibleInstruction(n){
+ const el=cleanElement(n);
+ if(!el||cleanIgnored(el))return false;
+ if(el.matches('a[title^="SCENE_CTRL_V1 "]')||el.querySelector('a[title^="SCENE_CTRL_V1 "]'))return true;
+ const raw=String(n.nodeType===3?n.data:el.textContent||'');
+ if(raw.includes('SCENE_CTRL_V1'))return true;
+ if(!raw||raw.length>30000)return false;
+ const compact=sceneCompact(raw);
+ return sceneStarts.some(p=>compact.includes(p));
+}
+function cleanUnclassified(m){
+ const el=cleanElement(m.target);
+ if(!el||cleanIgnored(el)||cleanMessageChanged(m))return false;
+ if(m.type==='characterData')return true;
+ return [...m.addedNodes,...m.removedNodes].some(n=>{const e=cleanElement(n);return e&&!cleanIgnored(e);});
+}
+function cleanFallback(){
+ cleanFallbackDirty=true;
+ if(cleanFallbackTimer)return;
+ const drain=()=>{
+  cleanFallbackTimer=0;
+  if(!cleanFallbackDirty||document.hidden||!room())return;
+  const delay=Math.max(0,900-(Date.now()-cleanLastInput),1800-(Date.now()-cleanFallbackAt));
+  if(delay>0){cleanFallbackTimer=setTimeout(drain,delay+25);return;}
+  cleanFallbackDirty=false;cleanFallbackAt=Date.now();queueClean();
+ };
+ cleanFallbackTimer=setTimeout(drain,900);
+}
+
+const observer=new MutationObserver(changes=>{
+ let direct=false,unknown=false;
+ for(const m of changes){
+  if(cleanMessageChanged(m)){direct=true;continue;}
+  if(!cleanUnclassified(m))continue;
+  unknown=true;
+  if(m.type==='characterData'?cleanPossibleInstruction(m.target):[...m.addedNodes].some(cleanPossibleInstruction))direct=true;
+ }
+ if(direct)queueClean();
+ else if(unknown)cleanFallback();
+ if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();
+});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){queueClean();queueNote();if(cleanFallbackDirty)cleanFallback();}});
+const VERSION='0.8.77', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const posKey='crack.scene.launch.position.free.v1';
 let syncLaunch=null;
 const isChatScreen=()=>Boolean(room()&&composer());
@@ -509,7 +841,7 @@ function mount(){if(host||!document.body||!isChatScreen())return;host=document.c
 #panel footer{margin-top:5px}
 #panel #guideDetails > div:not(.staticSectionTitle){max-height:none;overflow:visible}
 #panelActions{display:flex;align-items:center;gap:4px;flex:none}#panelResize{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:#eae2f2;color:#88739f;touch-action:none;user-select:none;cursor:nesw-resize;padding:0}#panelResize svg{width:18px;height:18px}#panelReset{border:0;border-radius:8px;background:#eae2f2;color:#58446e;padding:7px;margin:4px 0;flex:none;align-self:flex-end;font-size:11px}
-#foldPicker{margin-bottom:6px}#foldPickToggle,#foldPickOptions button{width:100%;border:0;border-radius:10px;background:#eae0f4;color:#58446e;padding:9px 10px;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px}#foldPickOptions{background:#fdfaff;border:1px solid #ded2eb;border-radius:12px;padding:4px;margin:4px 0}#foldPickOptions button{background:transparent;margin:2px 0}#foldPickOptions button[aria-pressed="true"]{background:#e9def3}#foldPickOptions .foldCheck{visibility:hidden;color:#8965ad}#foldPickOptions button[aria-pressed="true"] .foldCheck{visibility:visible}#panel #foldPickOptions small{margin:3px 0 0}#panel #foldPickDesc{margin-top:5px}#updateNotes{margin:8px 0;font-size:12px;line-height:1.5}#updateNotes summary{cursor:pointer;color:#705a8b}#updateNotesBody p{margin:4px 0}#updateNotesBody ul{padding-left:18px;margin:4px 0 8px}#panel header{gap:9px;align-items:center}.brandIcon{display:grid;place-items:center;background:#9275b4;border-radius:11px;width:40px;height:40px;flex:none;font-size:22px}.brandText{flex:1;min-width:0}.brandText h2{font-size:18px;margin:0}.brandText small{letter-spacing:0}#mainTabs{display:flex;flex:none;gap:3px;background:#eae2f2;border-radius:10px;padding:4px;margin:10px 0 6px}#mainTabs button{flex:1;min-width:0;border:0;background:transparent;color:#705a8b;border-radius:7px;padding:8px 2px;font-size:12px}#mainTabs button[aria-pressed=true]{background:#9275b4;color:white;font-weight:600}#panel #updateBox{flex:0 1 auto;min-height:0;max-height:30%;overflow:auto}#panel #storageStatus,#panel #status{flex:none}#noteStatus:after,#noteDetails[open] #noteStatus:after{content:"";width:16px;height:16px;flex:none;background:currentColor;color:#73538f;clip-path:polygon(15% 30%,50% 65%,85% 30%,96% 41%,50% 87%,4% 41%)}#noteDetails[open] #noteStatus:after{transform:rotate(180deg)}.staticSectionTitle{font-weight:600;color:#705a8b;padding:4px 0 8px}.guideGroup{border-top:1px solid #d5c6e5;padding-top:8px;margin-top:8px;color:#705a8b}</style><button id="launch" aria-label="서사 컨트롤러" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 10h18v11H3zM3 10 1.8 5.5 19 1l1.2 4.5zM6 4.4l4 3.7m3-5.5 4 3.7M3 14h18"/></svg><span id="dot" hidden></span></button><section id="panel" hidden><header><div class="brandIcon" aria-hidden="true">🎬</div><div class="brandText"><h2>서사컨트롤러</h2><small>SCENE CONTROLLER</small><br><small id="version">v${VERSION} · 업데이트 확인 중</small></div><div id="panelActions"><button type="button" id="panelResize" aria-label="설정창 크기 조절 · 드래그 또는 기본 크기 복원" title="드래그: 크기 조절 · 클릭: 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><button id="close" aria-label="닫기">−</button></div></header><button type="button" id="panelReset" hidden>기본 크기로 복원</button><div id="updateBox" hidden><b id="updateText"></b><a id="updateLink" target="_blank" rel="noopener noreferrer">업데이트하기</a></div><nav id="mainTabs" aria-label="메뉴"><button type="button" data-tab="scene" aria-pressed="true">서사 제어</button><button type="button" data-tab="comfort" aria-pressed="false">채팅 편의</button><button type="button" data-tab="guide" aria-pressed="false">이용 안내</button></nav><div id="panelScrollWrap"><div id="panelBody"><div data-page="scene"><label class="master"><input id="enabled" type="checkbox">서사 제어 활성화</label><label class="master"><input id="counterEnabled" type="checkbox">예상 전송 글자 수 표시</label><small id="pauseNotice" hidden role="status">⏸️ 서사 제어 일시 중지 · 지침 미삽입</small><details id="noteDetails"><summary id="noteStatus"></summary><small id="noteInfo"></small></details><fieldset id="intensityArea" aria-label="강도 설정"><div class="heading">CONTROL INTENSITY</div><div id="modeTabs"><button type="button" data-mode="global">전체 강도</button><button type="button" data-mode="individual">개별 강도</button></div><select id="mode" hidden aria-label="강도 설정 방식"><option value="global">전체 강도</option><option value="individual">개별 강도</option></select><select id="strength" hidden><option>약함</option><option>보통</option><option>강력</option></select><div id="strengthButtons"><button>약함</button><button>보통</button><button>강력</button></div><div id="levelLegend" hidden><span>● 약함</span><span>● 보통</span><span>● 강력</span></div><div id="rules"></div></fieldset></div><div data-page="comfort" hidden><section id="comfortDetails"><div class="staticSectionTitle">✏️ 채팅 편의 기능 · 모든 방 공통</div><div><div class="chatFeatureHeading">채팅 정보 표시</div><label class="master"><input id="info0" type="checkbox">모델 · 서버 점수</label><small>모델 아이콘과 서버 점수를 입력창 상단으로 이동</small><label class="master"><input id="info1" type="checkbox">현재 방 진행 턴</label><small>입력창 상단에 현재 방의 누적 유저 턴 수 추가</small><label class="master"><input id="info2" type="checkbox">계정 잔여 크래커</label><small>입력창 상단에 계정 잔여 크래커 추가 · 자동 갱신</small><div class="chatFeatureHeading chatFeatureDivider">입력창 편의 기능</div><label class="master"><input id="comfort-expand" type="checkbox">자동 확장 입력창</label><small>입력 중 확대 · 로그 열람 시 축소</small><label class="master"><input id="comfort-fold" type="checkbox">입력창 자동 접기</label><small>대화 로그 스크롤 시 자동 접기 · 작성 및 추천답변 편집 시 복원</small><div style="margin:8px 0 5px;font-size:12px">입력창 펼치기 버튼 스타일</div><div id="foldPicker"><button type="button" id="foldPickToggle" aria-expanded="false" aria-controls="foldPickOptions"><span id="foldPickName"></span><span aria-hidden="true">⌄</span></button><div id="foldPickOptions" hidden><button type="button" data-value="original" aria-pressed="false"><span><b>기본형</b><small>라벤더 색상의 기본 버튼</small></span><span class="foldCheck" aria-hidden="true">✓</span></button><button type="button" data-value="mini" aria-pressed="false"><span><b>미니멀형</b><small>반투명하고 슬림한 버튼</small></span><span class="foldCheck" aria-hidden="true">✓</span></button><button type="button" data-value="handle" aria-pressed="false"><span><b>손잡이형</b><small>공간을 적게 차지하는 작은 화살표</small></span><span class="foldCheck" aria-hidden="true">✓</span></button><button type="button" data-value="auto" aria-pressed="false"><span><b>자동 숨김형</b><small>스크롤 중 숨김 · 멈추면 0.5초 후 다시 표시</small></span><span class="foldCheck" aria-hidden="true">✓</span></button></div><small id="foldPickDesc"></small></div><label class="master"><input id="comfort-replyProtect" type="checkbox">추천답변 오터치 방지</label><small>확인 후 입력창에 추가 · 직접 전송</small><label class="master"><input id="comfort-draft" type="checkbox">메시지 자동 임시저장</label><small>채팅방별 기기 내 저장 · 전송 확인 시 삭제</small><div class="chatFeatureHeading chatFeatureDivider">대화 로그 편의 기능</div><label class="master"><input id="comfort-historyMore" type="checkbox">이전 대화 더 많이 불러오기</label><small>첫 로딩 개수 확대 · 이후 이전 대화는 크랙 기본 방식 · 변경 후 새로고침</small><div id="historyPick" hidden><label for="historyLimit" class="historySize">처음 불러올 메시지</label><small>유저 메시지 + 캐릭터 답변 포함</small><select id="historyLimit"><option value="20">20개 · 약 10턴 (기본)</option><option value="50">50개 · 약 25턴 (추천)</option><option value="80">80개 · 약 40턴 (확장)</option></select></div><small id="historyStatus" role="status" hidden></small></div></section></div><div data-page="guide" hidden><section id="guideDetails"><div class="staticSectionTitle">👀 잠깐! 이용 안내</div><div><p style="background:#eae2f2;color:#705a8b;border-radius:8px;padding:7px 9px;font-weight:600">📍 유사 지침 감지를 위해 유저노트를 한 번 열어주세요!</p><p style="background:#eae2f2;color:#705a8b;border-radius:8px;padding:7px 9px;font-weight:600">📌 OOC·단축어 사용 시 잠시 OFF, 사용 후 다시 ON 해주세요!</p><p class="guideGroup"><b>🎬 서사 제어</b></p><p>✦ 유사 지침 감지는 유저노트만 대상으로 하며, 조아메모리의 고정 주입 지침은 감지하지 못해요.</p><p>✦ 서사컨트롤러는 채팅 전송 시 지침을 자동으로 주입해요. 평소에는 유저노트 내 중복되는 서사 제어 지침을 제거하고, 조아메모리의 관련 고정 주입 지침도 OFF 하는 것을 권장해요.</p><p>✦ 중복 지침을 줄여 유저노트 공간을 더욱 여유롭게 활용해 보세요!</p><p>✦ 지침 준수율이 낮을 때는 유저노트 또는 고정 주입 기능 병행을 권장해요.</p><p>✦ 글자 수 부족 시 선택한 강도를 최대한 유지하며 자동 압축하거나 삽입을 생략해요.</p><p>✦ 유사 지침이 감지되더라도 ON/OFF는 자유롭게 선택해 주세요.</p><p class="guideGroup"><b>✏️ 채팅 편의</b></p><p>✦ 채팅 편의 기능은 모든 채팅방에 공통으로 적용돼요.</p><p><b>📊 채팅 정보 표시</b></p><p>✦ 모델 아이콘, 서버 점수, 현재 방의 진행 턴 수, 계정 잔여 크래커를 입력창 상단에서 확인할 수 있어요.</p><p><b>⌨️ 입력창 편의</b></p><p>✦ 자동 확장 입력창은 메시지 작성 시 확대되고, 대화 로그 열람 시 축소돼요.</p><p>✦ 입력창 자동 접기를 사용하면 대화 열람 시 입력창이 접혀요. 펼치기 버튼의 스타일도 자유롭게 선택할 수 있어요.</p><p>✦ 추천답변 오터치 방지 사용 시, 확인을 눌러도 바로 전송되지 않아요. 입력창에서 자유롭게 수정한 후 전송해 주세요.</p><p>✦ 메시지 자동 임시저장은 작성 중인 메시지를 채팅방별로 기기 내에 저장하며, 전송이 확인되면 삭제해요.</p><p><b>📖 대화 로그 편의</b></p><p>✦ 이제 웹에서도 앱처럼 오래된 대화를 편하게 열람할 수 있어요. 깜빡하고 캡처하지 못한 대화 로그도 스크롤을 올려 다시 찾아보세요!</p><p>✦ 유저 메시지와 캐릭터 답변을 포함하여 처음 불러올 메시지 수를 최대 80개까지 설정할 수 있어요.</p><p style="background:#f3edf9;border-radius:8px;padding:8px 10px">20개 · 약 10턴 (기본)<br>50개 · 약 25턴 (추천)<br>80개 · 약 40턴 (확장)<br>※ 실제 불러오는 턴 수는 대화 구성에 따라 달라질 수 있어요.</p><p>✦ 이후 더 오래된 대화는 크랙 기본 방식에 따라 스크롤하여 추가로 불러올 수 있어요. 로딩이 멈추면 화면을 살짝 내렸다가 다시 천천히 위로 스크롤해 주세요.</p><p>✦ 설정 변경 후에는 새로고침해 주세요. OFF 하면 다음 새로고침부터 크랙 기본 방식으로 돌아가요. 로딩이 느리다면 메시지 수를 줄여주세요.</p><p class="guideGroup"><b>🧩 조아바 이용자 안내</b></p><p>✦ 서사컨트롤러가 중복 등록되어 있다면 비활성화된 항목 옆 × 버튼으로 제거해 주세요. 확프를 재설치할 필요는 없어요.</p><p class="guideGroup"><b>🔔 업데이트 안내</b></p><p>✦ 업데이트 내용은 업데이트 후 표시되는 1회성 팝업에서만 확인할 수 있어요.</p><p class="guideGroup">※ 모델 및 서버 상태에 따라 효과가 달라질 수 있어요.</p></div></section></div></div><div id="panelScrollTrack" hidden aria-hidden="true"><div id="panelScrollThumb"></div></div></div><small id="storageStatus" hidden role="status" style="display:block;color:#9b3154;margin:4px 0 8px;line-height:1.5"></small><small id="status" hidden></small><footer><small>랙시들 전용 서사컨트롤러 🎬💜</small></footer></section>`;
+#foldPicker{margin-bottom:6px}#foldPickToggle,#foldPickOptions button{width:100%;border:0;border-radius:10px;background:#eae0f4;color:#58446e;padding:9px 10px;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px}#foldPickOptions{background:#fdfaff;border:1px solid #ded2eb;border-radius:12px;padding:4px;margin:4px 0}#foldPickOptions button{background:transparent;margin:2px 0}#foldPickOptions button[aria-pressed="true"]{background:#e9def3}#foldPickOptions .foldCheck{visibility:hidden;color:#8965ad}#foldPickOptions button[aria-pressed="true"] .foldCheck{visibility:visible}#panel #foldPickOptions small{margin:3px 0 0}#panel #foldPickDesc{margin-top:5px}#updateNotes{margin:8px 0;font-size:12px;line-height:1.5}#updateNotes summary{cursor:pointer;color:#705a8b}#updateNotesBody p{margin:4px 0}#updateNotesBody ul{padding-left:18px;margin:4px 0 8px}#panel header{gap:9px;align-items:center}.brandIcon{display:grid;place-items:center;background:#9275b4;border-radius:11px;width:40px;height:40px;flex:none;font-size:22px}.brandText{flex:1;min-width:0}.brandText h2{font-size:18px;margin:0}.brandText small{letter-spacing:0}#mainTabs{display:flex;flex:none;gap:3px;background:#eae2f2;border-radius:10px;padding:4px;margin:10px 0 6px}#mainTabs button{flex:1;min-width:0;border:0;background:transparent;color:#705a8b;border-radius:7px;padding:8px 2px;font-size:12px}#mainTabs button[aria-pressed=true]{background:#9275b4;color:white;font-weight:600}#panel #updateBox{flex:0 1 auto;min-height:0;max-height:30%;overflow:auto}#panel #storageStatus,#panel #status{flex:none}#noteStatus:after,#noteDetails[open] #noteStatus:after{content:"";width:16px;height:16px;flex:none;background:currentColor;color:#73538f;clip-path:polygon(15% 30%,50% 65%,85% 30%,96% 41%,50% 87%,4% 41%)}#noteDetails[open] #noteStatus:after{transform:rotate(180deg)}.staticSectionTitle{font-weight:600;color:#705a8b;padding:4px 0 8px}.guideGroup{border-top:1px solid #d5c6e5;padding-top:8px;margin-top:8px;color:#705a8b}</style><button id="launch" aria-label="서사 컨트롤러" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 10h18v11H3zM3 10 1.8 5.5 19 1l1.2 4.5zM6 4.4l4 3.7m3-5.5 4 3.7M3 14h18"/></svg><span id="dot" hidden></span></button><section id="panel" hidden><header><div class="brandIcon" aria-hidden="true">🎬</div><div class="brandText"><h2>서사컨트롤러</h2><small>SCENE CONTROLLER</small><br><small id="version">v${VERSION} · 업데이트 확인 중</small></div><div id="panelActions"><button type="button" id="panelResize" aria-label="설정창 크기 조절 · 드래그 또는 기본 크기 복원" title="드래그: 크기 조절 · 클릭: 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><button id="close" aria-label="닫기">−</button></div></header><button type="button" id="panelReset" hidden>기본 크기로 복원</button><div id="updateBox" hidden><b id="updateText"></b><a id="updateLink" target="_blank" rel="noopener noreferrer">업데이트하기</a></div><nav id="mainTabs" aria-label="메뉴"><button type="button" data-tab="scene" aria-pressed="true">서사 제어</button><button type="button" data-tab="comfort" aria-pressed="false">채팅 편의</button><button type="button" data-tab="guide" aria-pressed="false">이용 안내</button></nav><div id="panelScrollWrap"><div id="panelBody"><div data-page="scene"><label class="master"><input id="enabled" type="checkbox">서사 제어 활성화</label><label class="master"><input id="counterEnabled" type="checkbox">예상 전송 글자 수 표시</label><small id="pauseNotice" hidden role="status">⏸️ 서사 제어 일시 중지 · 지침 미삽입</small><details id="noteDetails"><summary id="noteStatus"></summary><small id="noteInfo"></small></details><fieldset id="intensityArea" aria-label="강도 설정"><div class="heading">CONTROL INTENSITY</div><div id="modeTabs"><button type="button" data-mode="global">전체 강도</button><button type="button" data-mode="individual">개별 강도</button></div><select id="mode" hidden aria-label="강도 설정 방식"><option value="global">전체 강도</option><option value="individual">개별 강도</option></select><select id="strength" hidden><option>약함</option><option>보통</option><option>강력</option></select><div id="strengthButtons"><button>약함</button><button>보통</button><button>강력</button></div><div id="levelLegend" hidden><span>● 약함</span><span>● 보통</span><span>● 강력</span></div><div id="rules"></div></fieldset></div><div data-page="comfort" hidden><section id="comfortDetails"><div class="staticSectionTitle">✏️ 채팅 편의 기능 · 모든 방 공통</div><div><div class="chatFeatureHeading">채팅 정보 표시</div><label class="master"><input id="info0" type="checkbox">모델 · 서버 점수</label><small>모델 아이콘과 서버 점수를 입력창 상단으로 이동</small><label class="master"><input id="info1" type="checkbox">현재 방 진행 턴</label><small>입력창 상단에 현재 방의 누적 유저 턴 수 추가</small><label class="master"><input id="info2" type="checkbox">계정 잔여 크래커</label><small>입력창 상단에 계정 잔여 크래커 추가 · 자동 갱신</small><div class="chatFeatureHeading chatFeatureDivider">입력창 편의 기능</div><label class="master"><input id="comfort-expand" type="checkbox">자동 확장 입력창</label><small>입력 중 확대 · 로그 열람 시 축소</small><label class="master"><input id="comfort-fold" type="checkbox">입력창 자동 접기</label><small>대화 로그 스크롤 시 자동 접기 · 작성 및 추천답변 편집 시 복원</small><div style="margin:8px 0 5px;font-size:12px">입력창 펼치기 버튼 스타일</div><div id="foldPicker"><button type="button" id="foldPickToggle" aria-expanded="false" aria-controls="foldPickOptions"><span id="foldPickName"></span><span aria-hidden="true">⌄</span></button><div id="foldPickOptions" hidden><button type="button" data-value="original" aria-pressed="false"><span><b>기본형</b><small>라벤더 색상의 기본 버튼</small></span><span class="foldCheck" aria-hidden="true">✓</span></button><button type="button" data-value="mini" aria-pressed="false"><span><b>미니멀형</b><small>반투명하고 슬림한 버튼</small></span><span class="foldCheck" aria-hidden="true">✓</span></button><button type="button" data-value="handle" aria-pressed="false"><span><b>손잡이형</b><small>공간을 적게 차지하는 작은 화살표</small></span><span class="foldCheck" aria-hidden="true">✓</span></button><button type="button" data-value="auto" aria-pressed="false"><span><b>자동 숨김형</b><small>스크롤 중 숨김 · 멈추면 0.5초 후 다시 표시</small></span><span class="foldCheck" aria-hidden="true">✓</span></button></div><small id="foldPickDesc"></small></div><label class="master"><input id="comfort-replyProtect" type="checkbox">추천답변 오터치 방지</label><small>확인 후 입력창에 추가 · 직접 전송</small><label class="master"><input id="comfort-draft" type="checkbox">메시지 자동 임시저장</label><small>채팅방별 기기 내 저장 · 전송 확인 시 삭제</small><div class="chatFeatureHeading chatFeatureDivider">대화 로그 편의 기능</div><label class="master"><input id="comfort-historyMore" type="checkbox">이전 대화 더 많이 불러오기</label><small>첫 로딩 개수 확대 · 이후 이전 대화는 크랙 기본 방식 · 변경 후 새로고침</small><div id="historyPick" hidden><label for="historyLimit" class="historySize">처음 불러올 메시지</label><small>유저 메시지 + 캐릭터 답변 포함</small><select id="historyLimit"><option value="20">20개 · 약 10턴 (기본)</option><option value="50">50개 · 약 25턴 (추천)</option><option value="80">80개 · 약 40턴 (확장)</option></select></div><small id="historyStatus" role="status" hidden></small><label class="master"><input id="comfort-replyToast" type="checkbox">답변 완료 알림</label><small>이전 대화 열람 중 답변 생성 완료 시 알림 표시</small></div></section></div><div data-page="guide" hidden><section id="guideDetails"><div class="staticSectionTitle">👀 잠깐! 이용 안내</div><div><p style="background:#eae2f2;color:#705a8b;border-radius:8px;padding:7px 9px;font-weight:600">📍 유사 지침 감지를 위해 유저노트를 한 번 열어주세요!</p><p style="background:#eae2f2;color:#705a8b;border-radius:8px;padding:7px 9px;font-weight:600">📌 OOC·단축어 사용 시 잠시 OFF, 사용 후 다시 ON 해주세요!</p><p class="guideGroup"><b>🎬 서사 제어</b></p><p>✦ 유사 지침 감지는 유저노트만 대상으로 하며, 조아메모리의 고정 주입 지침은 감지하지 못해요.</p><p>✦ 서사컨트롤러는 채팅 전송 시 지침을 자동으로 주입해요. 평소에는 유저노트 내 중복되는 서사 제어 지침을 제거하고, 조아메모리의 관련 고정 주입 지침도 OFF 하는 것을 권장해요.</p><p>✦ 중복 지침을 줄여 유저노트 공간을 더욱 여유롭게 활용해 보세요!</p><p>✦ 지침 준수율이 낮을 때는 유저노트 또는 고정 주입 기능 병행을 권장해요.</p><p>✦ 글자 수 부족 시 선택한 강도를 최대한 유지하며 자동 압축하거나 삽입을 생략해요.</p><p>✦ 유사 지침이 감지되더라도 ON/OFF는 자유롭게 선택해 주세요.</p><p class="guideGroup"><b>✏️ 채팅 편의</b></p><p>✦ 채팅 편의 기능은 모든 채팅방에 공통으로 적용돼요.</p><p><b>📊 채팅 정보 표시</b></p><p>✦ 모델 아이콘, 서버 점수, 현재 방의 진행 턴 수, 계정 잔여 크래커를 입력창 상단에서 확인할 수 있어요.</p><p><b>⌨️ 입력창 편의</b></p><p>✦ 자동 확장 입력창은 메시지 작성 시 확대되고, 대화 로그 열람 시 축소돼요.</p><p>✦ 입력창 자동 접기를 사용하면 대화 열람 시 입력창이 접혀요. 펼치기 버튼의 스타일도 자유롭게 선택할 수 있어요.</p><p>✦ 추천답변 오터치 방지 사용 시, 확인을 눌러도 바로 전송되지 않아요. 입력창에서 자유롭게 수정한 후 전송해 주세요.</p><p>✦ 메시지 자동 임시저장은 작성 중인 메시지를 채팅방별로 기기 내에 저장하며, 전송이 확인되면 삭제해요.</p><p><b>📖 대화 로그 편의</b></p><p>✦ 답변 생성 중 이전 대화를 읽고 있다면 자동 스크롤로 맨 아래로 이동했을 때 읽던 위치를 복원해요. 최신 대화로 직접 이동하는 동작은 그대로 유지돼요.</p><p>✦ 긴 채팅방의 화면 밖 메시지 렌더링 부담을 줄여요. 별도 설정 없이 자동 적용돼요.</p><p>✦ 답변 완료 알림은 이전 대화를 읽는 중에만 🎬 다음 장면 도착 💜 알림을 표시해요. 기본 ON이며 채팅 편의에서 OFF 할 수 있어요.</p><p>✦ 전체 로그 캡처에서 내용이 누락된다면 캡처하는 동안 확프를 잠시 OFF 해 주세요.</p><p>✦ 이제 웹에서도 앱처럼 오래된 대화를 편하게 열람할 수 있어요. 깜빡하고 캡처하지 못한 대화 로그도 스크롤을 올려 다시 찾아보세요!</p><p>✦ 유저 메시지와 캐릭터 답변을 포함하여 처음 불러올 메시지 수를 최대 80개까지 설정할 수 있어요.</p><p style="background:#f3edf9;border-radius:8px;padding:8px 10px">20개 · 약 10턴 (기본)<br>50개 · 약 25턴 (추천)<br>80개 · 약 40턴 (확장)<br>※ 실제 불러오는 턴 수는 대화 구성에 따라 달라질 수 있어요.</p><p>✦ 이후 더 오래된 대화는 크랙 기본 방식에 따라 스크롤하여 추가로 불러올 수 있어요. 로딩이 멈추면 화면을 살짝 내렸다가 다시 천천히 위로 스크롤해 주세요.</p><p>✦ 설정 변경 후에는 새로고침해 주세요. OFF 하면 다음 새로고침부터 크랙 기본 방식으로 돌아가요. 로딩이 느리다면 메시지 수를 줄여주세요.</p><p class="guideGroup"><b>🧩 조아바 이용자 안내</b></p><p>✦ 서사컨트롤러가 중복 등록되어 있다면 비활성화된 항목 옆 × 버튼으로 제거해 주세요. 확프를 재설치할 필요는 없어요.</p><p class="guideGroup"><b>🔔 업데이트 안내</b></p><p>✦ 업데이트 내용은 업데이트 후 표시되는 1회성 팝업에서만 확인할 수 있어요.</p><p class="guideGroup">※ 모델 및 서버 상태에 따라 효과가 달라질 수 있어요.</p></div></section></div></div><div id="panelScrollTrack" hidden aria-hidden="true"><div id="panelScrollThumb"></div></div></div><small id="storageStatus" hidden role="status" style="display:block;color:#9b3154;margin:4px 0 8px;line-height:1.5"></small><small id="status" hidden></small><footer><small>랙시들 전용 서사컨트롤러 🎬💜</small></footer></section>`;
 const launch=$('launch'),panel=$('panel'), mounted=host;
 const scrollBody=$('panelBody'),scrollTrack=$('panelScrollTrack'),scrollThumb=$('panelScrollThumb');
 function scrollMetrics(view,total,position,track){const range=total-view;if(view<=0||range<=1||track<=0)return null;const height=Math.min(track,Math.max(18,track*view/total));return {height,top:(track-height)*Math.max(0,Math.min(1,position/range))};}
@@ -596,7 +928,7 @@ function newerVersion(a,b){const x=a.split('.').map(Number),y=b.split('.').map(N
 async function checkUpdate(){if(!UPDATE_URL||updateBusy||host!==mounted||document.hidden||Date.now()-updateLast<5000)return;updateBusy=true;updateLast=Date.now();const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);try{const res=await fetch(UPDATE_URL+'?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:controller.signal});if(!res.ok)throw Error();const code=await res.text();const v=code.match(/^\s*\/\/\s*@version\s+(\d+\.\d+\.\d+)\s*$/m)?.[1];if(!v)throw Error();if(host!==mounted)return;const a=v.split('.').map(Number),b=VERSION.split('.').map(Number);const newer=a.some((n,i)=>n>b[i]&&a.slice(0,i).every((x,j)=>x===b[j]));$('version').textContent='v'+VERSION+(newer?' · 새 버전 출시':' · 최신 버전');$('updateBox').hidden=!newer;$('dot').hidden=!newer;syncUpdateSignal(newer?v:'');$('updateText').textContent='v'+v+' 업데이트';$('updateLink').href=UPDATE_URL;placePanel();}catch{if(host===mounted)$('version').textContent='v'+VERSION+' · 업데이트 확인 실패';}finally{clearTimeout(timeout);updateBusy=false;}}
 $('version').textContent='v'+VERSION; if(UPDATE_URL){checkUpdate();const wake=()=>{if(host!==mounted){document.removeEventListener('visibilitychange',wake);window.removeEventListener('focus',wake);return;}if(!document.hidden)checkUpdate();};document.addEventListener('visibilitychange',wake);window.addEventListener('focus',wake);const timer=setInterval(()=>{if(host!==mounted){clearInterval(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('focus',wake);return;}checkUpdate();},30000);}
 }
-function refreshLauncher(){if(path!==location.pathname){clearTimeout(noteTimer);noteTimer=0;path=location.pathname;state=load();openRuleHelp=-1;lastNote=null;noteFailed=false;queueNote();if(host){host.__sceneScrollCleanup?.();host.remove();host=null;root=null;}}if(!isChatScreen()){if(host){host.__sceneScrollCleanup?.();host.remove();host=null;root=null;}return;}if(document.hidden)return;if(host&&!host.isConnected){host=null;root=null;syncLaunch=null;}if(!host){try{mount();}catch(e){console.warn("[Scene Controller] UI mount failed",e);host?.remove();host=null;root=null;syncLaunch=null;}}syncLaunch?.();}
+function refreshLauncher(){if(path!==location.pathname){clearTimeout(noteTimer);noteTimer=0;path=location.pathname;state=load();openRuleHelp=-1;lastNote=null;noteFailed=false;queueNote();queueClean();if(host){host.__sceneScrollCleanup?.();host.remove();host=null;root=null;}}if(!isChatScreen()){if(host){host.__sceneScrollCleanup?.();host.remove();host=null;root=null;}return;}if(document.hidden)return;if(host&&!host.isConnected){host=null;root=null;syncLaunch=null;}if(!host){try{mount();}catch(e){console.warn("[Scene Controller] UI mount failed",e);host?.remove();host=null;root=null;syncLaunch=null;}}syncLaunch?.();}
 // Mount immediately, then react to chat DOM readiness without waiting for the recovery tick.
 let launchFrame=0;
 function queueLauncher(){if(launchFrame||document.hidden)return;launchFrame=requestAnimationFrame(()=>{launchFrame=0;if(!host||!host.isConnected||path!==location.pathname)refreshLauncher();});}
@@ -606,7 +938,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLau
 refreshLauncher();setInterval(refreshLauncher,500);queueClean();queueNote();
 })();
 ;(()=>{'use strict';
-const seenKey='crack.scene.release.seen.0.8.76';
+const seenKey='crack.scene.release.seen.0.8.77';
 let shown=false, timer=0;
 function showRelease(){
  if(shown||document.hidden||!/^\/(?:.*\/)?(?:episodes|chats|c)\/[a-f0-9]{24}(?:\/|$)/i.test(location.pathname))return;
@@ -619,10 +951,11 @@ function showRelease(){
  const root=overlay.attachShadow({mode:'open'});
  root.innerHTML=`<style>
  :host{font:14px system-ui,sans-serif;color:#59436e}*{box-sizing:border-box} .back{position:absolute;inset:0;background:#17121dbb;display:flex;align-items:center;justify-content:center;padding:16px;overscroll-behavior:contain}.card{width:min(360px,100%);max-height:85vh;max-height:85dvh;display:flex;flex-direction:column;background:#f4eff9;border-radius:20px;padding:16px;box-shadow:0 8px 32px #0005;overflow:hidden}.top{display:flex;justify-content:space-between;align-items:center;color:#9279ab;font-size:11px}button{font:inherit;cursor:pointer;border:0}.x{background:transparent;color:inherit;font-size:23px;padding:0 8px}.heading{text-align:center;margin:8px 0 12px}.heading strong{display:block;font-size:19px}.heading small{color:#9279ab}.body{overflow:auto;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;border-top:1px solid #e1d5ec;padding:8px 0}.item{display:flex;gap:10px;margin:10px 0}.ico{flex:none;background:#e7dcf1;border-radius:10px;width:34px;height:34px;display:grid;place-items:center}.item b{display:block;margin-bottom:3px}.item p{margin:0;color:#79668c;font-size:12px;line-height:1.5}.ok{background:#9674b7;color:white;border-radius:12px;padding:12px;width:100%;margin-top:8px;font-weight:600}.foot{text-align:center;color:#9279ab;font-size:10px;margin-top:8px}
- </style><div class="back"><section class="card" role="dialog" aria-modal="true" aria-labelledby="release-title"><div class="top">SCENE CONTROLLER<button class="x" aria-label="닫기">×</button></div><div class="heading"><strong id="release-title">🎬 새롭게 업데이트됐어요!</strong><small>서사컨트롤러 v0.8.76</small></div><div class="body">${[
- ['📖','이전 대화 불러오기','이제 웹에서도 앱처럼 오래된 대화를 편하게 열람할 수 있어요. 깜빡하고 캡처하지 못한 대화 로그도 스크롤을 올려 다시 찾아보세요! 유저 메시지와 캐릭터 답변을 포함하여 처음 불러올 메시지 수를 최대 80개까지 설정할 수 있어요.'],
- ['📋','이용 안내 개선','채팅 편의 기능의 이용 안내를 보완했어요.']
- ].map(([i,t,d])=>`<div class="item"><span class="ico">${i}</span><div><b>${t}</b><p>${d}</p></div></div>`).join('')}</div><button class="ok">확인했어요! 💜</button><div class="foot">오늘도 즐거운 랙생활 하세요! 🎬💜</div></section></div>`;
+ </style><div class="back"><section class="card" role="dialog" aria-modal="true" aria-labelledby="release-title"><div class="top">SCENE CONTROLLER<button class="x" aria-label="닫기">×</button></div><div class="heading"><strong id="release-title">🎬 새롭게 업데이트됐어요!</strong><small>서사컨트롤러 v0.8.77</small></div><div class="body">${[
+ ['🫧','채팅 환경 및 성능 개선','메시지 임시저장 오류와 입력 지연 현상을 개선하고, 대화 로그가 많은 채팅방에서도 더욱 쾌적하게 이용할 수 있도록 최적화했어요!'],
+ ['📖','읽던 위치 유지','이전 대화를 읽는 중 답변이 완료되어도 읽던 위치를 유지해요.'],
+ ['🎬','답변 완료 알림 추가','이전 대화를 읽는 중 답변이 완성되면 알려드려요!']
+ ].map(([i,t,d])=>`<div class="item"><span class="ico">${i}</span><div><b>${t}</b><p>${d}</p>${t==='답변 완료 알림 추가'?'<span style="display:inline-block;margin-top:4px;padding:5px 10px;border-radius:999px;background:#e9dff2;color:#70558d;font-weight:600;font-size:12px">🎬 다음 장면 도착 💜</span>':''}</div></div>`).join('')}<div style="margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:#eae2f2;color:#705a8b;font-size:12px;line-height:1.6"><b>🫡 보이지 않는 곳에서도 열심히!</b><p style="margin:5px 0 0">더 쾌적한 채팅 환경을 위해 꾸준히 오류를 개선하고 안정성을 높이고 있어요. 잦은 업데이트로 다소 번거로우시더라도 너른 양해 부탁드려요.</p><p style="margin:7px 0 0">항상 서사컨트롤러를 이용해 주셔서 감사합니다. 💜</p></div></div><button class="ok">확인했어요! 💜</button><div class="foot">오늘도 즐거운 랙생활 하세요! 🎬💜</div></section></div>`;
  const close=()=>{try{localStorage.setItem(seenKey,'1');}catch{}finally{overlay.remove();}};
  root.querySelector('.x').addEventListener('click',close);root.querySelector('.ok').addEventListener('click',close);
  overlay.addEventListener('click',e=>e.stopPropagation());
