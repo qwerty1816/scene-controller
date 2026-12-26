@@ -4,7 +4,7 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.9.9
+// @version 0.10.0
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-start
@@ -11642,11 +11642,10 @@ const observer=new MutationObserver(changes=>{
  if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();
 });observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){queueClean();queueNote();if(cleanFallbackDirty)cleanFallback();}});
-const VERSION='0.9.9', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.10.0', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const RELEASE_NOTES=[
- ['🛡️ 빈 메시지 전송 방지','실수로 전송 버튼을 눌러 크래커를 소비하지 않도록 확인 기능을 추가했어요! 채팅 편의에서 ON/OFF 할 수 있어요.'],
- ['📋 최근 전송 지침 확인','실제로 어떤 지침이 삽입되었는지 확인할 수 있어요. 압축 단계, 생략된 지침, 글자 수 확인 및 복사도 가능해요!'],
- ['🛠️ 기능 안정성 보완','기존 기능 및 병행 사용 환경의 안정성을 점검했어요.']
+ ['💌 타임캡슐 RP 기능 추가','타임캡슐의 외형과 봉인·개봉 장면을 RP 서술로 만들어 크랙 채팅에 복사·붙여넣을 수 있어요! 봉인 중에는 내용이 공개되지 않고, 개봉 후에는 담아뒀던 기록도 반영돼요.'],
+ ['🛠️ 저장소 및 기능 안정화','기존 저장소와 채팅 편의 기능을 유지하고, RP 기능의 안정성을 점검했어요.']
 ];
 let noticeOverlay=null,noticeRoom='',noticeStarted=Date.now();
 const noticeSeen=new Set();
@@ -12488,7 +12487,7 @@ function _ql(c){return c.status==="sealed"&&(c.seal==="자유 봉인형"||days(t
 function _qm(c){return c.status==="opened"?"개봉 완료":_ql(c)?"개봉 가능":"봉인 중"}
 function _qc(c){if(c.status==="opened")return "<span class=\"tag open\">개봉 완료</span>";if(c.seal==="자유 봉인형")return "<span class=\"tag free\">자유 봉인 · 언제든 개봉</span>";let n=days(today(),c.due);return n<=0?"<span class=\"tag ready\">✧ 개봉일 도착!</span>":"<span class=\"tag\">\ud83d\udd12 D-"+n+"</span>"}
 function _qj(){let arr=listItems("caps");if(_qh!=="전체")arr=arr.filter(({x})=>_qm(x)===_qh);arr.sort((a,b)=>sort==="개봉일순"?(a.x.due||"9999").localeCompare(b.x.due||"9999"):sort==="오래된순"?a.x.created.localeCompare(b.x.created):b.x.created.localeCompare(a.x.created));
- return heading("\ud83d\udc8c 우리의 타임캡슐")+'<div class="cap-scope" role="group" aria-label="보관함 범위">'+pills("scope",["현재 방","전체 채팅방"],scope==="all"?"전체 채팅방":"현재 방")+'</div><div class="cap-filters" role="group" aria-label="봉인 상태">'+pills("cap-filter",["전체","봉인 중","개봉 가능","개봉 완료"],_qh)+'</div><div class="row spread cap-sort"><b>타임캡슐 '+arr.length+'개</b>'+sortSelect(true)+'</div>'+(roomData().capDraft?"<div class=\"notice\">작성 중인 타임캡슐이 있어요. "+btn("cap-resume","이어 담기","ghost compact")+"</div>":"")+(arr.length?"<div class=\"card-grid\">"+arr.map(({x,r})=>"<article class=\"tile\"><button class=\"choice wide\" data-action=\"cap-detail\" data-id=\""+x.id+"\" data-room=\""+r+"\">"+capArt(x)+"</button><h4>"+esc(x.title)+"</h4><small>"+esc(roomName(r))+" · "+dot(x.sealedAt)+" 봉인</small><div style=\"margin:7px 0\">"+_qc(x)+"</div><small>"+(x.seal==="날짜 봉인형"?dot(x.due)+" 개봉 예정":"")+"</small><div class=\"actions\">"+btn("cap-detail",x.status==="opened"?"추억 다시 보기":"타임캡슐 열기","ghost","data-id=\""+x.id+"\" data-room=\""+r+"\"")+btn("cap-delete","삭제","danger","data-id=\""+x.id+"\" data-room=\""+r+"\"")+"</div></article>").join("")+"</div>":"<div class=\"empty\"><img class=\"cap-empty-art\" src=\"assets/capsule-0.webp\" style=\"width:145px\" alt=\"추억 유리병\"><p>아직 담아둔 추억이 없어요.</p></div>")+"<div class=\"actions\">"+btn("cap-new","＋ 새로운 추억 담기","primary")+"</div>";
+ return heading("\ud83d\udc8c 우리의 타임캡슐")+'<div class="cap-scope" role="group" aria-label="보관함 범위">'+pills("scope",["현재 방","전체 채팅방"],scope==="all"?"전체 채팅방":"현재 방")+'</div><div class="cap-filters" role="group" aria-label="봉인 상태">'+pills("cap-filter",["전체","봉인 중","개봉 가능","개봉 완료"],_qh)+'</div><div class="row spread cap-sort"><b>타임캡슐 '+arr.length+'개</b>'+sortSelect(true)+'</div>'+(roomData().capDraft?"<div class=\"notice\">작성 중인 타임캡슐이 있어요. "+btn("cap-resume","이어 담기","ghost compact")+"</div>":"")+(arr.length?"<div class=\"card-grid\">"+arr.map(({x,r})=>"<article class=\"tile\"><button class=\"choice wide\" data-action=\"cap-detail\" data-id=\""+x.id+"\" data-room=\""+r+"\">"+capArt(x)+"</button><h4>"+esc(x.title)+"</h4><small>"+esc(roomName(r))+" · "+dot(x.sealedAt)+" 봉인</small><div style=\"margin:7px 0\">"+_qc(x)+"</div><small>"+(x.seal==="날짜 봉인형"?dot(x.due)+" 개봉 예정":"")+"</small><div class=\"actions\">"+btn("cap-detail",x.status==="opened"?"추억 다시 보기":"타임캡슐 열기","ghost","data-id=\""+x.id+"\" data-room=\""+r+"\"")+btn("cap-delete","삭제","danger","data-id=\""+x.id+"\" data-room=\""+r+"\"")+"</div>"+capRPButton(x,r)+"</article>").join("")+"</div>":"<div class=\"empty\"><img class=\"cap-empty-art\" src=\"assets/capsule-0.webp\" style=\"width:145px\" alt=\"추억 유리병\"><p>아직 담아둔 추억이 없어요.</p></div>")+"<div class=\"actions\">"+btn("cap-new","＋ 새로운 추억 담기","primary")+"</div>";
 }
 function _qf(){let body="",c=_qb;
  if(_qn<2){body="<div class=\"panel\"><h3>"+(_qn===0?"지금 우리는 어떤 사이인가요?":"잊고 싶지 않은 순간들")+"</h3><p class=\"subtitle\">원하는 항목만 직접 기록해 주세요.</p>"+_qg.slice(_qn===0?0:4,_qn===0?4:9).map(([k,l,p,rows])=>field(l,k,c[k],p,rows)).join("")+"</div>"}
@@ -12506,6 +12505,94 @@ const _q1z=[
  ["안 돼애애! 아직이라구요!","저 아직 추억 숙성 중인데요?!","추억 숙성 완료까지","힝... 그래도 주인님이 원한다면 열어드릴게요. \ud83e\udd7a","더 숙성시키기 ♡","미안해, 지금 열어줘!"]
 ];
 function _qv(r,id){return db.rooms[r]?.caps.find(x=>x.id===id)}
+// Capsule RP: derived on demand from the saved object, never added to archive data.
+function capRPButton(c,r){
+ if(c?.status!=="sealed"&&c?.status!=="opened")return "";
+ return btn("cap-rp",c.status==="sealed"?"봉인 RP 만들기":"개봉 RP 만들기","ghost wide",'data-id="'+esc(c.id)+'" data-room="'+esc(r)+'" style="margin:6px 0 8px"');
+}
+// Read-only capsule RP appearance, using the same color and ornament defaults as the preview.
+function capsuleRPColor(v){
+ const index=_qo.indexOf(v);
+ if(index>=0)return colorNames[index]+"색";
+ const [r,g,b]=[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)/255);
+ const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,l=(max+min)/2;
+ const sat=d===0?0:d/(1-Math.abs(2*l-1));
+ let name;
+ if(l<=0.08)name="검정";
+ else if(l>=0.96)name="흰";
+ else if(sat<0.10)name=l<0.30?"짙은 회":l>0.76?"밝은 회":"회";
+ else{
+  const h=((max===r?(g-b)/d:max===g?(b-r)/d+2:(r-g)/d+4)*60+360)%360;
+  const hue=h<15||h>=345?"빨강":h<45?"주황":h<70?"노랑":h<165?"초록":h<195?"청록":h<255?"파랑":h<290?"보라":h<320?"자주":"분홍";
+  if(l<0.30)name="짙은 "+hue;
+  else if(l>0.73)name="연한 "+hue;
+  else if(sat<0.27)name="차분한 "+hue;
+  else name=hue;
+ }
+ return name+"색("+v.toUpperCase()+")";
+}
+function capsuleRPAppearance(c){
+ const design=artDesign(c.design),[body,accent,inner]=capColors(c).map(capsuleRPColor);
+ const descriptions=[
+  body+"으로 은은하게 물든 투명한 유리병, "+accent+" 뚜껑과 "+inner+" 쿠션이 어우러진 타임캡슐",
+  body+"의 둥근 스노우볼과 "+accent+" 받침대, "+inner+"의 내부 눈과 쿠션이 어우러진 타임캡슐",
+  body+"의 투명한 선물 상자에 "+accent+"의 커다란 리본과 "+inner+" 쿠션이 어우러진 타임캡슐",
+  body+"의 유리 돔과 "+accent+" 받침대, "+inner+" 꽃 장식이 어우러진 타임캡슐",
+  body+"의 작은 여행 가방에 "+accent+" 손잡이와 스트랩, "+inner+" 내부 포인트가 어우러진 타임캡슐",
+  body+"의 각진 보석병에 "+accent+" 보석 마개와 "+inner+" 쿠션이 어우러진 타임캡슐"
+ ];
+ const details=[
+  "쿠션에 기대어 잠든",
+  "눈 덮인 나무와 눈꽃 사이에 잠든",
+  "선물 상자 속 쿠션에서 잠든",
+  "꽃과 잎사귀 사이에 잠든",
+  "여행 태그와 작은 사진이 있는 가방 안에 잠든",
+  "달콤한 꿈을 꾸듯 별 모양 쿠션을 안고 잠든"
+ ];
+ const decorations=decorList(c),amount=decorAmount(c);
+ const density={"은은하게":"하나씩 은은하게","적당히":"두 개씩 적당히","풍성하게":"세 개씩 풍성하게"}[amount];
+ return descriptions[design]+"을 꺼냈다. "+details[design]+" 작은 토끼 인형에는 '랙시♡'라는 하트 모양 이름표가 달려 있었다."+
+  (decorations.length?" 캡슐 주변에는 "+decorations.join("·")+" 장식이 종류마다 "+density+" 더해져 있었다.":"");
+}
+function capsuleRPDue(c){
+ // This is the device-calendar seal date, not the private story-world date.
+ if(c.seal!=="날짜 봉인형"||typeof c.due!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(c.due))return "";
+ const d=new Date(c.due+"T00:00:00Z");
+ if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==c.due)return "";
+ return "\n\n[개봉 예정일(실제 날짜): "+c.due+"]";
+}
+function makeCapsuleRP(c){
+ if(c?.status!=="sealed"&&c?.status!=="opened")return "";
+ const appearance=capsuleRPAppearance(c);
+ if(c.status==="sealed"){
+  return "*"+appearance+" 소중한 기억을 담은 타임캡슐을 조심스럽게 닫아 봉인하고 상대에게 내밀었다. "+
+   (c.seal==="날짜 봉인형"?"약속한 날 다시 열어보기로 했다.":"언젠가 다시 열어볼 날을 기약했다.")+"*"+capsuleRPDue(c);
+ }
+ const records=_qg.flatMap(([k,l])=>typeof c[k]==="string"&&c[k].trim()?[l+": "+c[k]]:[]);
+ return "*"+appearance+" 봉인해 두었던 캡슐을 조심스럽게 열고 그때 담아둔 기록들을 꺼냈다.*"+(records.length?"\n\n[타임캡슐에 담았던 기록 — 봉인 당시]\n"+records.join("\n\n"):"");
+}
+function updateCapRPCount(t){
+ const count=$("#capRPCount"),status=$("#capRPStatus");
+ if(count){count.textContent=t.value.length+"자 / 2,000자"+(t.value.length>2000?" · 길이 초과, 나누거나 줄여 주세요.":" · 서컨 지침을 추가하면 더 길어질 수 있어요.");}
+ if(status)status.textContent="";
+}
+function showCapRP(r,id){
+ const c=_qv(r,id);if(!c||!(c.status==="sealed"||c.status==="opened"))return;
+ const text=makeCapsuleRP(c),sealed=c.status==="sealed";
+ showModal('<h2>'+(sealed?'🔒 봉인 RP':'💌 개봉 RP')+'</h2><p class="subtitle">원하는 대로 수정하고 복사한 뒤 채팅창에 붙여넣어 주세요.</p>'+(r!==realRoom?'<p class="notice">다른 채팅방의 타임캡슐이에요. 붙여넣을 채팅방을 확인해 주세요.</p>':'')+'<p class="small">'+(sealed?'봉인된 기록은 포함하지 않아요.':'봉인 당시의 기록을 그대로 담았어요. 지금의 관계나 상대 반응은 정하지 않아요.')+'</p><label class="field" for="capRPText">RP 서술</label><textarea id="capRPText" rows="8" aria-describedby="capRPCount" style="width:100%;box-sizing:border-box;min-width:0"></textarea><p class="small" id="capRPCount"></p><p class="small" id="capRPStatus" role="status"></p><div class="actions">'+btn("modal-close","닫기")+btn("cap-rp-copy","RP 복사","primary")+'</div>');
+ const t=$("#capRPText");if(t){t.value=text;updateCapRPCount(t);}
+}
+async function copyCapRP(){
+ const t=$("#capRPText"),status=$("#capRPStatus");if(!t)return;const text=t.value;
+ if(!text.trim()){if(status)status.textContent="복사할 내용을 입력해 주세요.";return;}
+ let ok=false;
+ try{await navigator.clipboard.writeText(text);ok=true;}catch{
+  if(!t.isConnected||t.value!==text)return;
+  try{t.focus();t.select();ok=!!document.execCommand("copy");}catch{}
+ }
+ if(status?.isConnected&&t.value===text)status.textContent=ok?"복사했어요! 채팅창에 붙여넣어 주세요.":"자동 복사가 안 됐어요. 선택한 RP를 직접 복사해 주세요.";
+}
+
 function _qe(r,id){let c=_qv(r,id);if(!c)return;_q6=c;_q7=r;if(c.status==="opened"){openCompare(c,r);return}if(c.seal==="날짜 봉인형"&&days(today(),c.due)>0){let i=(db.lastWarning+1+Math.floor(Math.random()*2))%3;db.lastWarning=i;save();const w=_q1z[i];showModal("<div class=\"center\"><img class=\"warning-art\" src=\"assets/warn-"+i+".webp\" alt=\"\"><h2>"+w[0]+"</h2><p style=\"margin:12px 0\">"+w[1]+"</p><div class=\"countdown\">"+w[2]+"<strong>"+(i===2?days(today(),c.due)+"일":"D-"+days(today(),c.due))+"</strong></div><p>"+w[3]+"</p><div class=\"actions\" style=\"flex-direction:column\">"+btn("modal-close",w[4],"primary")+btn("cap-open-final",w[5],"ghost")+"</div></div>");return}
  showModal("<div class=\"center\">"+artImg(c,"warning-art")+"<h2>추억을 만날 시간이에요!</h2><p class=\"subtitle\">"+esc(c.title)+" · "+dot(c.sealedAt)+" 봉인</p><p style=\"margin:12px 0\">그때의 나는 어떤 마음이었을까요?</p>"+btn("cap-open-final","\ud83d\udc8c 타임캡슐 열어보기","primary wide")+"</div>")}
 function _qa(c,title,sub,action){clearTimeout(animationTimer);const end=()=>{if(action==="cap-compare-open")openCompare(c,_q7);else closeModal()};showModal("<div class=\"center\"><div class=\"animation\">"+artImg(c)+"<div class=\"sparkles\">✧　✦　♡　✦　✧</div></div><h2>"+title+"</h2><p class=\"subtitle\">"+sub+"</p>"+btn(action,"계속하기 / 건너뛰기","primary wide")+"</div>",false);animationTimer=setTimeout(()=>{if(!$("#modal").hidden)end()},1700)}
@@ -12515,7 +12602,7 @@ function comparePage(){let c=_q6;if(!c)return _qj();const d=recordDraft;let inne
 else if(compareTab==="그때의 기록")inner="<div class=\"panel\"><div class=\"tag\">\ud83d\udd12 봉인 당시의 원본 기록</div>"+_qg.map(([k,l])=>"<div class=\"section\" style=\"margin-top:12px\"><small>"+l+"</small><p class=\"formblock\">"+esc(c[k]||"기록 없음")+"</p></div>").join("")+btn("cap-copy-original","그때의 기록 복사","ghost wide")+"</div>";
 else if(compareTab==="새로운 기록")inner="<div class=\"panel\">"+field("새롭게 쌓인 소중한 추억","record.memory",d.memory,"새로운 순간을 담아봐요.",4)+field("과거의 나에게 보내는 답장","record.reply",d.reply,"그때의 나야, 우리 결국 말이야…",5)+field("미래의 우리에게 새로운 소망","record.wish",d.wish,"앞으로 바라는 것",4)+"</div>";
 else inner="<div class=\"panel\"><h3>우리의 추억 연대기</h3><div class=\"timeline\" style=\"margin-top:16px\">"+(c.events||[]).map(e=>"<article><b>"+dot(e.date)+" · "+esc(e.type)+"</b><p class=\"small\">"+esc(e.detail||"")+"</p></article>").join("")+c.records.map((r,i)=>"<article><b>"+dot(r.date)+" · 기록 "+(i+1)+"</b>"+Object.entries(r).filter(([k,v])=>k!=="date"&&v).map(([k,v])=>"<p class=\"small\">"+esc(v)+"</p>").join("")+"</article>").join("")+"</div></div>";
- return btn("cap-list","보관함으로 돌아가기","ghost compact")+"<div class=\"panel center\"><h2>그때의 우리, 지금의 우리</h2><p class=\"subtitle\">"+esc(c.title)+" · "+esc(roomName(_q7))+"</p><h2 style=\"font-size:34px;color:#9568b6;margin:12px 0\">"+Math.max(0,days(c.created,c.openedAt))+"일</h2><small>최초 봉인한 날로부터</small></div>"+pills("compare-tab",["비교하기","그때의 기록","새로운 기록","연대기"],compareTab)+"<div style=\"margin-top:12px\">"+inner+"</div><div class=\"actions\">"+btn("record-save","지금의 우리 기록하기 ♡","primary")+btn("cap-copy-current","현재 기록 복사")+btn("cap-copy-all","전체 복사")+"</div>"+btn("reseal","다시 봉인하기","ghost wide","style=\"margin-top:10px\"")+"<p class=\"notice\">과거 원본은 변경되지 않아요. 현재 관계, 감정, 변화는 모두 랙시가 직접 작성해요.</p>";
+ return btn("cap-list","보관함으로 돌아가기","ghost compact")+"<div class=\"panel center\"><h2>그때의 우리, 지금의 우리</h2><p class=\"subtitle\">"+esc(c.title)+" · "+esc(roomName(_q7))+"</p><h2 style=\"font-size:34px;color:#9568b6;margin:12px 0\">"+Math.max(0,days(c.created,c.openedAt))+"일</h2><small>최초 봉인한 날로부터</small></div>"+capRPButton(c,_q7)+pills("compare-tab",["비교하기","그때의 기록","새로운 기록","연대기"],compareTab)+"<div style=\"margin-top:12px\">"+inner+"</div><div class=\"actions\">"+btn("record-save","지금의 우리 기록하기 ♡","primary")+btn("cap-copy-current","현재 기록 복사")+btn("cap-copy-all","전체 복사")+"</div>"+btn("reseal","다시 봉인하기","ghost wide","style=\"margin-top:10px\"")+"<p class=\"notice\">과거 원본은 변경되지 않아요. 현재 관계, 감정, 변화는 모두 랙시가 직접 작성해요.</p>";
 }
 function recordSave(){if(!Object.values(recordDraft).some(v=>String(v).trim())){toast("기록을 한 줄이라도 작성해 주세요.");return false}const previous=clone(_q6);_q6.records.push({...clone(recordDraft),date:today()});_q6.events??=[];_q6.events.push({type:"새로운 기록",date:today(),detail:recordDraft.relation||""});delete _q6.pendingRecord;if(!save()){Object.assign(_q6,previous);return false}recordDraft={relation:"",worldDate:"",feeling:"",changes:"",memory:"",reply:"",wish:""};toast("새로운 추억을 기록했어요.");render();return true}
 function _q1l(){showModal("<h2>다시 봉인하기</h2><p class=\"subtitle\">원본과 모든 개봉 기록은 그대로 간직해요.</p><label class=\"field\">봉인 방식</label><select id=\"resealType\"><option>날짜 봉인형</option><option>자유 봉인형</option></select><label class=\"field\">개봉 예정일</label><input id=\"resealDate\" type=\"date\" min=\""+today()+"\" value=\""+quickDate("1년")+"\"><div class=\"actions\">"+btn("modal-close","취소")+btn("reseal-final","다시 봉인","primary")+"</div>")}
@@ -12535,6 +12622,7 @@ function confirmAction(title,body,fn){modalAction=fn;showModal("<h2>"+title+"</h
 function backup(){downloadBlob(new Blob([JSON.stringify({format:"scene-timecapsule-v1",version:1,db},null,2)],{type:"application/json"}),"서사컨트롤러-타임캡슐-백업-"+today()+".json")}
 function setField(obj,key,value){const keys=key.split(".");if(keys.some(k=>["__proto__","prototype","constructor"].includes(k)))return;let x=obj;for(let i=0;i<keys.length-1;i++){if(!x||!Object.prototype.hasOwnProperty.call(x,keys[i]))return;x=x[keys[i]]}if(x)x[keys.at(-1)]=value}
 S.addEventListener("input",e=>{const t=e.target;
+ if(t.id==="capRPText"){updateCapRPCount(t);return;}
  if(tab==="gift"){if(!giftAvailable())return;if(view==="gift-edit"&&_qy){if(t.dataset.field&&t.dataset.field!=="rename-gift"){const k=t.dataset.field;setField(_qy,k,t.value);storeDraft();if(["to","from","message"].includes(k))_qs().catch(()=>{});if(k==="draft"&&$("#charcount"))$("#charcount").textContent=_qy.draft.length+"자"}if(["gift-color","gift-ribbonColor"].includes(t.dataset.color)){_qy[t.dataset.color.slice(5)]=t.value;_qy.custom=true;storeDraft();_qt().catch(()=>{})}}return}
  if(t.dataset.field){const k=t.dataset.field;if(k.startsWith("record.")&&_q6&&recordDraft){setField(recordDraft,k.slice(7),t.value);_q6.pendingRecord=clone(recordDraft);save();return}if(view==="cap-edit"&&_qb){setField(_qb,k,t.value);storeDraft()}}
  if(t.dataset.color&&_qb&&colorFields.includes(t.dataset.color)){setCapColor(t.dataset.color,t.value);const value=$('[data-hex="'+t.dataset.color+'"]');if(value)value.value=t.value.toUpperCase();updateLive();}
@@ -12595,6 +12683,8 @@ S.addEventListener("click",e=>{let b=e.target.closest("[data-action]");if(!b||b.
  if(a==="cap-seal-final"){_q1r();return}
  if(a==="cap-filter"){_qh=v;render();return}
  if(a==="cap-detail"){_qe(r,id);return}
+ if(a==="cap-rp"){showCapRP(r,id);return}
+ if(a==="cap-rp-copy"){copyCapRP();return}
  if(a==="cap-open-final"){_q1i();return}
  if(a==="cap-compare-open"){openCompare(_q6,_q7);return}
  if(a==="compare-tab"){compareTab=v;render();return}
