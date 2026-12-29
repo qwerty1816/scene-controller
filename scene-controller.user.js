@@ -4,7 +4,7 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.10.12
+// @version 0.10.13
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-start
@@ -11245,7 +11245,7 @@ function draftConfirmed(a,socket){
 }
 
 
-function comfortLayout(){if(!ce)return;const shell=ce.closest('form')||ce.closest('div.flex.flex-col.rounded-lg.border,div.rounded-lg.border.bg-background')||ce.parentElement;const active=comfort.expand&&expanded&&!foldedShell&&!shortcutMenuLayoutLocked();const parents=new Set();if(active){for(let n=ce.parentElement;n&&n!==document.body&&n!==document.documentElement;n=n.parentElement){parents.add(n);if(n===shell)break;}}for(const n of document.querySelectorAll('[data-scene-comfort-parent]'))if(!parents.has(n))n.removeAttribute('data-scene-comfort-parent');for(const n of parents)n.setAttribute('data-scene-comfort-parent','');if(active){const limit=Math.max(48,Math.floor((window.visualViewport?.height||innerHeight)*.42));ce.setAttribute('data-scene-comfort','expanded');ce.style.setProperty('--scene-comfort-height',Math.min(100,limit)+'px');}else{ce.removeAttribute('data-scene-comfort');ce.style.removeProperty('--scene-comfort-height');}comfortOverlap();}
+function comfortLayout(){if(!ce)return;if(shortcutInteractionActive()){checkFoldButton();return;}const shell=ce.closest('form')||ce.closest('div.flex.flex-col.rounded-lg.border,div.rounded-lg.border.bg-background')||ce.parentElement;const active=comfort.expand&&expanded&&!foldedShell;const parents=new Set();if(active){for(let n=ce.parentElement;n&&n!==document.body&&n!==document.documentElement;n=n.parentElement){parents.add(n);if(n===shell)break;}}for(const n of document.querySelectorAll('[data-scene-comfort-parent]'))if(!parents.has(n))n.removeAttribute('data-scene-comfort-parent');for(const n of parents)n.setAttribute('data-scene-comfort-parent','');if(active){const limit=Math.max(48,Math.floor((window.visualViewport?.height||innerHeight)*.42));ce.setAttribute('data-scene-comfort','expanded');ce.style.setProperty('--scene-comfort-height',Math.min(100,limit)+'px');}else{ce.removeAttribute('data-scene-comfort');ce.style.removeProperty('--scene-comfort-height');}comfortOverlap();}
 let foldedShell=null, foldButton=null, foldScroll=null, manualFold=false, foldedBackdrops=[], foldIntentRoom=null;
 const foldStyles=['original','mini','handle','auto','moon'];
 let foldMotionUntil=0,foldFrame=0;
@@ -11257,7 +11257,7 @@ function applyFoldAppearance(){
  if(foldButton.dataset.sceneTheme!==theme)foldButton.dataset.sceneTheme=theme;
 }
 let foldMenuOpen=false;
-function checkFoldButton(){const b=foldButton;if(!b||!b.isConnected)return;if(b.dataset.style!==foldStyle()){paintFoldButton();return;}const hide=foldMenuOpen||(foldStyle()==='auto'&&Date.now()<foldMotionUntil);b.style.visibility=hide?'hidden':'';b.style.pointerEvents=hide?'none':'';const v=window.visualViewport;const bottom=Math.max(0,innerHeight-(v?v.height+v.offsetTop:innerHeight))+'px';if(b.style.bottom!==bottom)b.style.bottom=bottom;}
+function checkFoldButton(){const b=foldButton;if(!b||!b.isConnected)return;if(b.dataset.style!==foldStyle()){paintFoldButton();return;}const hide=foldMenuOpen||shortcutInteractionActive()||(foldStyle()==='auto'&&Date.now()<foldMotionUntil);b.style.visibility=hide?'hidden':'';b.style.pointerEvents=hide?'none':'';const v=window.visualViewport;const bottom=Math.max(0,innerHeight-(v?v.height+v.offsetTop:innerHeight))+'px';if(b.style.bottom!==bottom)b.style.bottom=bottom;}
 function foldMotion(){foldMotionUntil=Date.now()+500;checkFoldButton();clearTimeout(foldFrame);foldFrame=setTimeout(checkFoldButton,520);}
 document.addEventListener('scroll',foldMotion,{capture:true,passive:true});window.addEventListener('resize',checkFoldButton);window.visualViewport?.addEventListener('resize',checkFoldButton);window.visualViewport?.addEventListener('scroll',checkFoldButton);
 // Match only the reply button paired with the native edit button.
@@ -11325,11 +11325,11 @@ window.addEventListener('click',e=>{if(!comfort.replyProtect)return;const b=prot
 function clearFoldBackdrops(){for(const n of foldedBackdrops)n.removeAttribute('data-scene-fold-backdrop');foldedBackdrops=[];}
 function markFoldBackdrops(shell){clearFoldBackdrops();const r=shell.getBoundingClientRect();for(let n=shell.parentElement,i=0;n&&i<4;n=n.parentElement,i++){if(n.matches('main,body,html,[role="main"],[role="dialog"]')||n.querySelector('[data-message-group-id]'))break;const b=n.getBoundingClientRect();if(b.height>r.height+80||b.width>r.width+80||b.width<r.width*.8)break;n.setAttribute('data-scene-fold-backdrop','');foldedBackdrops.push(n);}}
 function unfoldComposer(){clearFoldBackdrops();if(foldedShell)foldedShell.removeAttribute('data-scene-folded');foldButton?.remove();foldButton=null;foldedShell=null;foldScroll=null;manualFold=false;}
-function foldComposer(manual=false,scroller=null){if(!comfort.fold||!ce||composing||foldedShell||(!manual&&shortcutMenuLayoutLocked()))return;const shell=ce.closest('form')||ce.closest('div.flex.flex-col.rounded-lg.border,div.rounded-lg.border.bg-background');if(!shell||shell.querySelectorAll('[data-message-group-id]').length||!shell.querySelector('button[aria-label="메시지 보내기"]'))return;draftSave();ce.blur();comfortCollapse();foldedShell=shell;foldIntentRoom=cr;manualFold=manual;foldScroll=scroller;foldButton=document.createElement('button');foldButton.type='button';foldButton.className='scene-write-pill';foldButton.textContent='✎ 랙시, 한 줄 더!';let start=null,dragged=false;foldButton.onpointerdown=e=>{start=[e.clientX,e.clientY];dragged=false;};foldButton.onpointermove=e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>7)dragged=true;};foldButton.onpointercancel=()=>{dragged=true;start=null;};foldButton.onclick=()=>{if(dragged||foldButton.style.visibility==='hidden')return;const e=ce,openedRoom=cr,openedShell=foldedShell;foldIntentRoom=null;unfoldComposer();if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||matchMedia('(pointer: coarse)').matches){readGesture=null;lastReadMotion=0;readingUntil=0;comfortLayout();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ce!==e||cr!==openedRoom||room()!==openedRoom||foldedShell||!openedShell?.isConnected)return;const v=window.visualViewport,r=openedShell.getBoundingClientRect(),top=v?.offsetTop||0,bottom=top+(v?.height||innerHeight);if(r.bottom>bottom-4||r.top<top)openedShell.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});}));}else e?.focus({preventScroll:true});};markFoldBackdrops(shell);document.body.append(foldButton);shell.setAttribute('data-scene-folded','');paintFoldButton();}
+function foldComposer(manual=false,scroller=null){if(!comfort.fold||!ce||composing||foldedShell||shortcutInteractionActive())return;const shell=ce.closest('form')||ce.closest('div.flex.flex-col.rounded-lg.border,div.rounded-lg.border.bg-background');if(!shell||shell.querySelectorAll('[data-message-group-id]').length||!shell.querySelector('button[aria-label="메시지 보내기"]'))return;draftSave();ce.blur();if(shortcutInteractionActive())return;comfortCollapse();foldedShell=shell;foldIntentRoom=cr;manualFold=manual;foldScroll=scroller;foldButton=document.createElement('button');foldButton.type='button';foldButton.className='scene-write-pill';foldButton.textContent='✎ 랙시, 한 줄 더!';let start=null,dragged=false;foldButton.onpointerdown=e=>{start=[e.clientX,e.clientY];dragged=false;};foldButton.onpointermove=e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>7)dragged=true;};foldButton.onpointercancel=()=>{dragged=true;start=null;};foldButton.onclick=()=>{if(dragged||foldButton.style.visibility==='hidden')return;const e=ce,openedRoom=cr,openedShell=foldedShell;foldIntentRoom=null;unfoldComposer();if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||matchMedia('(pointer: coarse)').matches){readGesture=null;lastReadMotion=0;readingUntil=0;comfortLayout();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ce!==e||cr!==openedRoom||room()!==openedRoom||foldedShell||!openedShell?.isConnected)return;const v=window.visualViewport,r=openedShell.getBoundingClientRect(),top=v?.offsetTop||0,bottom=top+(v?.height||innerHeight);if(r.bottom>bottom-4||r.top<top)openedShell.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});}));}else e?.focus({preventScroll:true});};markFoldBackdrops(shell);document.body.append(foldButton);shell.setAttribute('data-scene-folded','');paintFoldButton();}
 function comfortOverlap(){if(!comfort.fold){foldIntentRoom=null;unfoldComposer();}else if(foldedShell&&!foldedShell.isConnected)unfoldComposer();else checkFoldButton();}
 function readingScroller(target){for(let n=target;n&&n!==document.body;n=n.parentElement){if(n.contains(ce))continue;if(/auto|scroll/.test(getComputedStyle(n).overflowY)&&n.scrollHeight>n.clientHeight+40)return n;}return null;}
 // Keep the composer folded until the user explicitly opens it.
-function comfortCollapse(){expanded=false;comfortLayout();}
+function comfortCollapse(){if(shortcutInteractionActive())return;expanded=false;comfortLayout();}
 let draftDeleteIntent=null;
 const draftDeletedKey=r=>'crack.scene.draft.deleted.v1:'+r;
 function draftDeletedRead(r){try{return JSON.parse(sceneStore.getItem(draftDeletedKey(r))||'null');}catch{return null;}}
@@ -11343,14 +11343,39 @@ function comfortInput(event){if(restoring||!ce||room()!==cr)return;const t=count
 function comfortFocus(){readingUntil=0;expanded=true;comfortLayout();}
 let shortcutInteractionUntil=0;
 const shortcutUiSelector='[data-slash-command-suggestion-popup],#pocket-ooc-host,[data-pocket-ooc-panel],[data-pocket-ooc-tab]';
-function shortcutUiNode(n){return n instanceof Element&&(n.matches(shortcutUiSelector)||!!n.closest(shortcutUiSelector));}
-function shortcutInteraction(e){const path=e?.composedPath?.()||[];const shell=ce?.closest('form')||ce?.closest('div.flex.flex-col.rounded-lg.border,div.rounded-lg.border.bg-background');return path.some(shortcutUiNode)||!!(shell&&path.includes(shell)&&!path.includes(ce));}
-// Pause only layout automation for the actual menu lifetime, not merely
-// a fixed interval after a tap. Never change the user's saved preferences.
+const shortcutPortalSelector='[role="menu"],[role="dialog"],dialog[open],[role="alertdialog"],[aria-modal="true"],[data-radix-dialog-content],[data-vaul-drawer]';
 let shortcutMenuRoom='',shortcutMenuWasOpen=false,shortcutMenuGraceUntil=0,shortcutMenuTimer=0,shortcutMenuFrame=0;
+function shortcutVisible(n){
+ if(!n?.isConnected||n.closest('[hidden],[aria-hidden="true"],[data-state="closed"]')||!n.getClientRects().length)return false;
+ const st=getComputedStyle(n);return st.display!=='none'&&st.visibility!=='hidden'&&st.visibility!=='collapse'&&Number(st.opacity)!==0;
+}
+function shortcutSessionKnown(){return shortcutMenuRoom===room()&&(shortcutMenuWasOpen||Date.now()<shortcutMenuGraceUntil||Date.now()<shortcutInteractionUntil);}
+function shortcutText(t){return String(t||'').replace(/\s+/g,' ').trim();}
+function shortcutPortal(n){
+ if(!shortcutVisible(n))return false;
+ if(n.matches('[role="menu"]')){
+  const labels=[...n.querySelectorAll('[role="menuitem"],button,[role="button"]')].filter(x=>x.closest('[role="menu"]')===n).map(x=>shortcutText(x.textContent));
+  const own=labels.some(x=>/^(수정|수정하기)$/.test(x))&&labels.some(x=>/^(고정|고정하기|고정 ?해제)$/.test(x))&&labels.some(x=>/^(삭제|삭제하기)$/.test(x));
+  return own||(labels.includes('프롬프트 보기')&&labels.includes('내 단축어에 담기'));
+ }
+ const text=shortcutText(n.textContent);
+ if(/단축어 (?:정보|수정|삭제(?:하기)?|만들기|추가|등록)/.test(text))return true;
+ if(text.includes('단축어 이름')&&text.includes('프롬프트 본문'))return true;
+ return /단축어/.test(text)&&/삭제/.test(text)&&[...n.querySelectorAll('button,[role="button"]')].some(x=>/^(삭제|삭제하기|확인)$/.test(shortcutText(x.textContent)));
+}
+function shortcutUiNode(n){
+ if(!(n instanceof Element))return false;
+ if(n.matches(shortcutUiSelector)||n.closest(shortcutUiSelector))return true;
+ if(!shortcutSessionKnown())return false;
+ const portal=n.closest(shortcutPortalSelector);return !!portal&&shortcutPortal(portal);
+}
+function shortcutInteraction(e){const path=e?.composedPath?.()||[];const shell=ce?.closest('form')||ce?.closest('div.flex.flex-col.rounded-lg.border,div.rounded-lg.border.bg-background');return path.some(shortcutUiNode)||!!(shell&&path.includes(shell)&&!path.includes(ce));}
+// Keep the current composer layout untouched through the full native shortcut
+// flow (including portaled options and edit/delete dialogs). No native UI edits.
 function shortcutMenuVisible(){
- const native=[...document.querySelectorAll('[data-slash-command-suggestion-popup]')].some(n=>n.isConnected&&!n.hidden&&n.getAttribute('data-state')!=='closed'&&n.getAttribute('aria-hidden')!=='true'&&n.getClientRects().length>0&&getComputedStyle(n).visibility!=='hidden');
+ const native=[...document.querySelectorAll('[data-slash-command-suggestion-popup]')].some(shortcutVisible);
  if(native)return true;
+ if(shortcutSessionKnown()&&[...document.querySelectorAll(shortcutPortalSelector)].some(shortcutPortal))return true;
  try{
   if(window.__pocketOOCSceneLinkV1?.isPanelOpen?.())return true;
  }catch{}
@@ -11359,25 +11384,27 @@ function shortcutMenuVisible(){
 }
 function shortcutMenuLayoutLocked(){
  const r=room()||'',now=Date.now();
- if(r!==shortcutMenuRoom){shortcutMenuRoom=r;shortcutMenuWasOpen=false;shortcutMenuGraceUntil=0;clearTimeout(shortcutMenuTimer);shortcutMenuTimer=0;}
+ if(r!==shortcutMenuRoom){shortcutMenuRoom=r;shortcutMenuWasOpen=false;shortcutMenuGraceUntil=0;shortcutInteractionUntil=0;clearTimeout(shortcutMenuTimer);shortcutMenuTimer=0;}
  const open=!!r&&shortcutMenuVisible();
  if(open){
-  if(!shortcutMenuWasOpen){shortcutMenuWasOpen=true;shortcutMenuGraceUntil=0;clearTimeout(shortcutMenuTimer);shortcutMenuTimer=0;}
+  if(!shortcutMenuWasOpen){shortcutMenuWasOpen=true;shortcutMenuGraceUntil=0;clearTimeout(shortcutMenuTimer);shortcutMenuTimer=0;readGesture=null;lastReadMotion=0;readingUntil=0;}
   return true;
  }
  if(shortcutMenuWasOpen){
-  shortcutMenuWasOpen=false;shortcutMenuGraceUntil=now+350;
+  shortcutMenuWasOpen=false;shortcutMenuGraceUntil=now+600;
+  readGesture=null;lastReadMotion=0;readingUntil=0;
   clearTimeout(shortcutMenuTimer);
-  shortcutMenuTimer=setTimeout(()=>{shortcutMenuTimer=0;if(room()===r)queueShortcutMenuLayout();},360);
+  shortcutMenuTimer=setTimeout(()=>{shortcutMenuTimer=0;if(room()===r)queueShortcutMenuLayout();},610);
  }
- return now<shortcutMenuGraceUntil;
+ return !!r&&now<shortcutMenuGraceUntil;
 }
 function queueShortcutMenuLayout(){
  if(shortcutMenuFrame)return;
  shortcutMenuFrame=requestAnimationFrame(()=>{shortcutMenuFrame=0;if(ce?.isConnected&&room()===cr)comfortLayout();});
 }
-function shortcutInteractionActive(){return Date.now()<shortcutInteractionUntil||shortcutMenuLayoutLocked();}
+function shortcutInteractionActive(){const locked=shortcutMenuLayoutLocked();return locked||Date.now()<shortcutInteractionUntil;}
 function holdShortcutInteraction(){
+ shortcutMenuLayoutLocked();if(!room())return;
  shortcutInteractionUntil=Date.now()+1200;queueShortcutMenuLayout();
  readGesture=null;lastReadMotion=0;readingUntil=0;
 }
@@ -11393,8 +11420,9 @@ function keepPocketComposerOpen(){
 function comfortStart(){composing=true;}
 function comfortEnd(event){composing=false;comfortInput(event);}
 const comfortEvents={beforeinput:comfortBeforeInput,input:comfortInput,focus:comfortFocus,blur:comfortBlur,compositionstart:comfortStart,compositionend:comfortEnd};
-function comfortScan(){const r=room()||'',e=r&&(comfort.expand||comfort.fold||comfort.draft)?composer():null;if(r!==cr)foldIntentRoom=null;if(e!==ce||r!==cr){if(ce&&cr&&room()===cr)draftSave();unfoldComposer();if(ce){ce.closest('form')?.querySelector('.scene-fold-control')?.remove();for(const [k,f] of Object.entries(comfortEvents))ce.removeEventListener(k,f);ce.removeAttribute('data-scene-comfort');ce.style.removeProperty('--scene-comfort-height');}comfortScroll?.removeAttribute('data-scene-reserve');comfortScroll?.style.removeProperty('--scene-reserve');comfortScroll=null;ce=e;cr=r;expanded=false;composing=false;for(const n of document.querySelectorAll('[data-scene-comfort-parent]'))n.removeAttribute('data-scene-comfort-parent');if(ce){for(const [k,f] of Object.entries(comfortEvents))ce.addEventListener(k,f);expanded=ce.contains(document.activeElement);draftRestore();const bound=ce,boundRoom=cr;for(const delay of [150,500,1200])setTimeout(()=>{if(ce===bound&&cr===boundRoom&&room()===boundRoom)draftRestore();},delay);}}if(ce){const d=comfort.draft&&draftRead(cr),p=d&&draftPendingRead(cr);if(p&&d?.text&&draftNorm(p.text)===draftNorm(d.text)&&!counterText(ce)&&!draftChecks.has(cr)&&Date.now()-(draftRetry.get(cr)||0)>10000){draftRetry.set(cr,Date.now());draftRestore();}comfortLayout();if(comfort.fold&&foldIntentRoom===cr&&!foldedShell&&!composing)foldComposer();}document.querySelectorAll('.scene-fold-control').forEach(b=>b.remove());}
-document.addEventListener('beforeinput',e=>{if(!comfort.draft||!e.isTrusted||restoring)return;if(room()!==cr||!ce||!ce.contains(e.target)){try{comfortScan();}catch{}}},true);
+function comfortScan(){const r=room()||'';if(r&&r===cr&&(comfort.expand||comfort.fold)&&shortcutInteractionActive()){checkFoldButton();return;}const e=r&&(comfort.expand||comfort.fold||comfort.draft)?composer():null;if(r!==cr)foldIntentRoom=null;if(e!==ce||r!==cr){if(ce&&cr&&room()===cr)draftSave();unfoldComposer();if(ce){ce.closest('form')?.querySelector('.scene-fold-control')?.remove();for(const [k,f] of Object.entries(comfortEvents))ce.removeEventListener(k,f);ce.removeAttribute('data-scene-comfort');ce.style.removeProperty('--scene-comfort-height');}comfortScroll?.removeAttribute('data-scene-reserve');comfortScroll?.style.removeProperty('--scene-reserve');comfortScroll=null;ce=e;cr=r;expanded=false;composing=false;for(const n of document.querySelectorAll('[data-scene-comfort-parent]'))n.removeAttribute('data-scene-comfort-parent');if(ce){for(const [k,f] of Object.entries(comfortEvents))ce.addEventListener(k,f);expanded=ce.contains(document.activeElement);draftRestore();const bound=ce,boundRoom=cr;for(const delay of [150,500,1200])setTimeout(()=>{if(ce===bound&&cr===boundRoom&&room()===boundRoom)draftRestore();},delay);}}if(ce){const d=comfort.draft&&draftRead(cr),p=d&&draftPendingRead(cr);if(p&&d?.text&&draftNorm(p.text)===draftNorm(d.text)&&!counterText(ce)&&!draftChecks.has(cr)&&Date.now()-(draftRetry.get(cr)||0)>10000){draftRetry.set(cr,Date.now());draftRestore();}comfortLayout();if(comfort.fold&&foldIntentRoom===cr&&!foldedShell&&!composing)foldComposer();}document.querySelectorAll('.scene-fold-control').forEach(b=>b.remove());}
+document.addEventListener('keydown',e=>{if(e.isTrusted&&e.key==='/'&&ce&&e.composedPath().includes(ce)&&(comfort.expand||comfort.fold))holdShortcutInteraction();},true);
+document.addEventListener('beforeinput',e=>{if(e.isTrusted&&e.data==='/'&&ce&&e.composedPath().includes(ce)&&(comfort.expand||comfort.fold))holdShortcutInteraction();if(!comfort.draft||!e.isTrusted||restoring)return;if(room()!==cr||!ce||!ce.contains(e.target)){try{comfortScan();}catch{}}},true);
 const comfortStyle=document.createElement('style');comfortStyle.textContent='[data-scene-comfort="expanded"]{height:var(--scene-comfort-height)!important;flex-shrink:0!important;min-height:var(--scene-comfort-height)!important;max-height:var(--scene-comfort-height)!important;overflow-y:auto!important}[data-scene-comfort-parent]{max-height:none!important}[data-scene-folded]{height:1px!important;min-height:1px!important;max-height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;padding:0!important;margin:0!important;border:0!important}[data-scene-fold-backdrop]{background:transparent!important;border-color:transparent!important;box-shadow:none!important;outline:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.scene-write-pill{display:block;margin:6px auto;padding:7px 15px;border-radius:999px;background:#e6d9f6;color:#514064;border:0;font-size:13px;cursor:pointer}.scene-write-pill{position:fixed!important;left:50%;transform:translateX(-50%);bottom:0;margin:0 0 calc(6px + env(safe-area-inset-bottom,0px));z-index:2147482000;flex:none;min-height:32px;line-height:20px;touch-action:manipulation;max-width:90vw}.scene-write-pill[data-style=mini],.scene-write-pill[data-style=auto]{padding:4px 12px;background:#eee6f6;color:#59466e;border:1px solid rgba(150,125,180,.45);font-size:12px}.scene-write-pill[data-style=handle]{padding:0 18px;min-width:48px;background:#eee6f6;color:#59466e;font-size:20px}@media(prefers-color-scheme:dark){.scene-write-pill[data-style=mini],.scene-write-pill[data-style=auto],.scene-write-pill[data-style=handle]{background:#30283e;color:#e1d2f4}}.scene-write-pill:not([data-style=handle]){display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;white-space:nowrap}.scene-write-pill[data-style=original]{background:#eee8f2;color:#765c90;border-radius:9px;padding:7px 15px}.scene-write-pill[data-style=mini]{background:transparent;color:#806398;border:1px solid #bdaacb;padding:4px 14px}.scene-write-pill[data-style=auto]{background:#e9e4ed;color:#7e6b8c;border:1px solid #c9bfce;padding:5px 14px}.scene-pill-divider{width:1px;height:15px;background:#a995bc}.scene-write-pill svg{flex:none;color:#a88bc7}@media(prefers-color-scheme:dark){.scene-write-pill[data-style=original]{background:#282632;color:#e5d9ef}.scene-write-pill[data-style=mini]{background:transparent;color:#dac6e6;border-color:#a28cae}.scene-write-pill[data-style=auto]{background:#293443;color:#f0e8f3;border-color:#647080}}.scene-write-pill[data-style=mini][data-scene-theme=light]{background:rgba(247,242,251,.94);color:#705487;border-color:#a18abb}.scene-write-pill[data-style=mini][data-scene-theme=dark]{background:transparent;color:#dac6e6;border-color:#a28cae}.scene-write-pill[data-style=moon]{min-height:32px;padding:4px 11px;gap:5px;border:1px solid #9d88c0;border-radius:999px;background:linear-gradient(135deg,#29233d,#524365);color:#f3eaff;font-size:12px;line-height:20px;font-weight:500;box-shadow:0 0 7px rgba(166,143,214,.27),0 2px 5px rgba(35,25,51,.23)}.scene-write-pill[data-style=moon] .scene-moon-icon{font-size:16px;line-height:1;flex:none}.scene-write-pill[data-style=moon] .scene-moon-star{font-size:13px;line-height:1;color:#e6d4ff;flex:none}.scene-fold-control{align-self:center;border:0;background:transparent;color:#9575ad;cursor:pointer;font-size:16px;line-height:20px}';(document.head||document.documentElement).append(comfortStyle);
 let readGesture=null,lastReadMotion=0;
 function readTarget(e){const path=e.composedPath(),t=e.target;if(!ce||composing||shortcutInteraction(e)||!(t instanceof Element)||path.includes(ce)||path.includes(host)||path.includes(foldButton)||t.closest('button,[role=dialog],input,select,textarea,[contenteditable=true]'))return null;const shell=ce.closest('form')||ce.closest('div.flex.flex-col.rounded-lg.border,div.rounded-lg.border.bg-background');if(shell?.contains(t))return null;const main=ce.closest('main');if(main&&!main.contains(t)&&!t.closest('[data-message-group-id]')&&!t.closest('[role=log]')&&!readScrollNode(t)?.querySelector('[data-message-group-id]'))return null;return t;}
@@ -11765,7 +11793,8 @@ WebSocket.prototype.send=function(data){
 window.__scenePocketCompatV1=Object.freeze({version:1,keepComposerOpen:keepPocketComposerOpen,menuChanged:queueShortcutMenuLayout});
 const shortcutMenuSelector='[data-slash-command-suggestion-popup],[data-pocket-ooc-panel]';
 const shortcutMenuObserver=new MutationObserver(ms=>{
- if(ms.some(m=>m.type==='attributes'?m.target.matches?.(shortcutMenuSelector):[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(shortcutMenuSelector)||n.querySelector?.(shortcutMenuSelector)))))queueShortcutMenuLayout();
+ const selector=shortcutSessionKnown()?shortcutMenuSelector+','+shortcutPortalSelector:shortcutMenuSelector;
+ if(ms.some(m=>m.type==='attributes'?m.target.matches?.(selector):[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(selector)||n.querySelector?.(selector)))))queueShortcutMenuLayout();
 });
 shortcutMenuObserver.observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-state','hidden','aria-hidden']});
 window.addEventListener('copy',e=>{const sel=window.getSelection();if(!sel||!e.clipboardData)return;const text=sel.toString();let out=text;for(const r of records()){out=out.split(r.full).join(r.original);if(out.includes(r.original+'\n\n'+r.suffix))out=out.split(r.original+'\n\n'+r.suffix).join(r.original);}if(out!==text){e.clipboardData.setData('text/plain',out);e.preventDefault();}},true);
@@ -11858,11 +11887,9 @@ const observer=new MutationObserver(changes=>{
  if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();
 });observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){queueClean();queueNote();if(cleanFallbackDirty)cleanFallback();}});
-const VERSION='0.10.12', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const VERSION='0.10.13', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
 const RELEASE_NOTES=[
- ['🥃 느와르·암흑가 / 🔍 미스터리·수사물 연출','서사 제어에 두 가지 장르가 추가됐어요! 약함·보통·강력으로 분위기와 인물 심리의 깊이를 조절해요. 사건과 NPC 개입은 기존 서사 제어 설정을 따라요.'],
- ['💬 대화 세트 숨기기','채팅 편의에서 크랙 추천·실속 세트 영역을 숨길 수 있어요. 대화 모드 목록과 크랙 자체 편집 기능은 그대로 유지해요.'],
- ['🌶️ 제작자의 한마디','아니 랙시들 이거 크랙 자체에서 서버 즐찾 가능한 거 알았어요?? 난 그것도 모르고 미뤄놨던 거 하나씩 다시 손대다가 이번에 테스트하면서 알았지 모에요🥹🤣🤣 대신에 다른 걸 숨겨봤어요☺️']
+ ['🛠️ 채팅 편의 기능 안정화','크랙 기본 단축어 사용 시 입력창 크게 보기와 자동 접기 기능의 충돌을 개선했어요. 포켓OOC와 함께 사용하시는 랙시들은 포켓OOC도 v0.1.4 이상으로 업데이트해 주세요! 💜']
 ];
 let noticeOverlay=null,noticeRoom='',noticeStarted=Date.now();
 const noticeSeen=new Set();
