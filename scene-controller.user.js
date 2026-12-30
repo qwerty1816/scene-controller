@@ -4,7 +4,7 @@
 // @namespace local.crack.scene
 // @updateURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
 // @downloadURL https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js
-// @version 0.10.23
+// @version 0.10.24
 // @match https://crack.wrtn.ai/*
 // @match https://crack.wrtn.com/*
 // @run-at document-start
@@ -11425,7 +11425,7 @@ const _n8=(()=>{
   function sync(){
    if(disposed||!mounted.isConnected)return;const p=phase();if(p!==current){
     if(current===1)removeSeason();teaser?.remove();teaser=null;current=p;
-    if(p===0){teaser=el('div','n8hint','🔮 수상한 점쟁이 오는 중...');tabs.after(teaser);}
+    if(p===0){teaser=el('div','n8hint','🔮 수상한 점쟁이 입국심사 중…');tabs.after(teaser);}
     if(p===1)activate();
     if(p===2){cleanup();style?.remove();style=null;}
     safeLayout();
@@ -12988,8 +12988,8 @@ const observer=new MutationObserver(changes=>{
  if(changes.some(m=>m.type==='childList'&&[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('textarea,[role=dialog]')||n.querySelector('textarea')))))queueNote();
 });observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){queueClean();queueNote();if(cleanFallbackDirty)cleanFallback();}});
-const VERSION='0.10.23', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
-const RELEASE_NOTES=[["🎁 아틀리에 새단장","꾸미기 할 때마다 미리보기를 보려고 위아래로 왔다 갔다 하는 게 너무 불편하더라구요🥹 어떻게 하면 더 편하게 꾸미면서 저장소 문제도 해결할 수 있을까 고민하다가, 며칠간의 테스트를 마치고 새단장해서 돌아왔어요!\n\n이제 아틀리에에 들어가면 화면이 넓어져서 타임캡슐과 선물을 더 편하게 꾸밀 수 있어요. 다른 탭으로 돌아가면 기존 화면 크기로 복원돼요."],["🛠️ 경량화 및 안정화","기존 이미지와 디자인은 그대로 유지하면서 이미지 처리 방식과 저장·지침 전송을 다듬었어요."]];
+const VERSION='0.10.24', UPDATE_URL='https://raw.githubusercontent.com/qwerty1816/scene-controller/main/scene-controller.user.js';
+const RELEASE_NOTES=[];
 let noticeOverlay=null,noticeRoom='',noticeStarted=Date.now();
 const noticeSeen=new Set();
 const noticePending=new Map();
